@@ -69,12 +69,29 @@
       cam: p.cam !== false, ox: !!p.ox, o2: String(p.o2 || "").slice(0, 120),
       tel: String(p.tel || "").replace(/\D/g, "").slice(0, 15), nf: String(p.nf || "").slice(0, 40),
       fora: Array.isArray(p.fora) ? p.fora.filter(x => typeof x === "string").slice(0, 20) : [],
-      nota: String(p.nota || "").slice(0, 400), ver: Number(p.ver) || 1,
+      nota: String(p.nota || "").slice(0, 400), ver: Number(p.ver) || 1, livre: !!p.livre,
     };
   }
 
-  /* Dias previstos de sessão em casa até (e incluindo) uma data. */
+  /* Guião pré-definido (sem dias marcados): meta de 2 sessões em casa por semana, da semana 3 à 12.
+     Cria o «plano» do guião para o nível escolhido; o programa em casa começa hoje (= semana 3). */
+  function planoGuiao(nv, hojeS, ox) {
+    const segunda = somaDias(hojeS, -((diaSemana(hojeS) + 6) % 7));   // as semanas vão de segunda a domingo
+    return validaPlano({ c: "GUIAO", nv, ini: somaDias(segunda, -(SEMANA_INICIO_CASA - 1) * 7), d: [2, 5], cam: true, ox: !!ox, livre: true });
+  }
+  const META_SEMANA = 2;
+
+  /* Dias previstos de sessão em casa até (e incluindo) uma data.
+     No guião livre conta 2 por cada semana já terminada (a data é o 1.º dia dessa semana). */
   function sessoesPrevistasAte(plano, ate) {
+    if (plano.livre) {
+      const out = [];
+      for (let sem = SEMANA_INICIO_CASA; sem <= SEMANAS; sem++) {
+        const a = somaDias(plano.ini, (sem - 1) * 7);
+        if (somaDias(a, 6) <= ate) for (let i = 0; i < META_SEMANA; i++) out.push(a);
+      }
+      return out;
+    }
     const inicioCasa = somaDias(plano.ini, (SEMANA_INICIO_CASA - 1) * 7);
     const fim = somaDias(plano.ini, SEMANAS * 7 - 1);
     const lim = ate < fim ? ate : fim;
@@ -85,8 +102,16 @@
 
   const eDiaDeSessao = (plano, data) => {
     const sem = semanaDoPrograma(plano.ini, data);
-    return sem >= SEMANA_INICIO_CASA && sem <= SEMANAS && plano.d.includes(diaSemana(data));
+    return sem >= SEMANA_INICIO_CASA && sem <= SEMANAS && (plano.livre || plano.d.includes(diaSemana(data)));
   };
+
+  /* Semana do guião (1 a 10) e sessões em casa feitas nessa semana do programa. */
+  const semanaGuiao = (plano, data) => semanaDoPrograma(plano.ini, data) - (SEMANA_INICIO_CASA - 1);
+  function feitasNaSemana(plano, registos, data) {
+    const sem = semanaDoPrograma(plano.ini, data);
+    const a = somaDias(plano.ini, (sem - 1) * 7), b = somaDias(a, 6);
+    return registos.filter(r => r.tipo === "casa" && r.feita && r.data >= a && r.data <= b).length;
+  }
 
   /* ---------- escala de Borg modificada (0–10) ---------- */
   const BORG = [
@@ -277,7 +302,7 @@
   return {
     SEMANAS, SESSOES_CASA, SEMANA_INICIO_CASA, NIVEIS, DIAS_NOMES, BORG, OCORRENCIAS,
     somaDias, diasEntre, diaSemana, semanaDoPrograma, mesDoPrograma,
-    codifica, descodifica, validaPlano, sessoesPrevistasAte, eDiaDeSessao,
+    codifica, descodifica, validaPlano, sessoesPrevistasAte, eDiaDeSessao, planoGuiao, META_SEMANA, semanaGuiao, feitasNaSemana,
     zonaBorg, nomeOcorrencia, eAlarme, verificaAntes, alertasDoRegisto, alertasFisio, sugereProgressao, adesao,
     compactaRegistos, expandeRegistos, semanaVista, juntaRegistos, leLinkColado, textoRegisto, csv, criaIcs,
   };
