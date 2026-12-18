@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>O meu guião de exercícios em casa · Respirar em Comunidade</title>
+<link rel="icon" href="icones/icone.svg" type="image/svg+xml">
+<style>
+  @page { size: A4; margin: 14mm 14mm 16mm; }
+  :root { --azul:#1565C0; --azul-esc:#0B3D73; --azul-s:#DCEBFA; --verde:#1E7A46; --verde-s:#DFF3E6; --amar:#8A6300; --amar-s:#FFF4D1; --verm:#B3261E; --verm-s:#FDE4E1; --ink:#0F2740; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #e9eef5; color: var(--ink); font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; font-size: 17pt; line-height: 1.4; }
+  .barra { position: sticky; top: 0; background: var(--azul-esc); color: #fff; padding: 10px 16px; display: flex; gap: 12px; align-items: center; z-index: 2; font-size: 14pt; }
+  .barra button, .barra a { font: inherit; background: #fff; color: var(--azul-esc); border: 0; border-radius: 10px; padding: 8px 16px; cursor: pointer; text-decoration: none; font-weight: 700; }
+  .pagina { background: #fff; width: 210mm; min-height: 297mm; margin: 16px auto; padding: 14mm; box-shadow: 0 2px 8px rgba(0,0,0,.15); position: relative; }
+  .pagina header { border-bottom: 4px solid var(--azul); padding-bottom: 6px; margin-bottom: 14px; display: flex; align-items: center; gap: 12px; }
+  .pagina header .ic { font-size: 30pt; }
+  h1 { font-size: 26pt; margin: 0; color: var(--azul-esc); line-height: 1.15; }
+  .sub { font-size: 13pt; color: #46607A; margin: 2px 0 0; }
+  p { margin: 8px 0; }
+  ul { margin: 6px 0 10px; padding-left: 0; list-style: none; }
+  li { margin: 6px 0; padding-left: 1.4em; text-indent: -1.4em; }
+  .caixa { border: 3px solid; border-radius: 12px; padding: 10px 14px; margin: 12px 0; break-inside: avoid; }
+  .caixa h2 { font-size: 18pt; margin: 0 0 4px; }
+  .azul { border-color: #9CC3EA; background: var(--azul-s); } .azul h2 { color: var(--azul-esc); }
+  .verde { border-color: #A7D9BA; background: var(--verde-s); } .verde h2 { color: var(--verde); }
+  .amarelo { border-color: #EDD48A; background: var(--amar-s); } .amarelo h2 { color: var(--amar); }
+  .vermelho { border-color: #E9A79F; background: var(--verm-s); } .vermelho h2 { color: var(--verm); }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0 12px; font-size: 14pt; break-inside: avoid; }
+  th, td { border: 2px solid #9CB3CC; padding: 6px 8px; text-align: left; vertical-align: top; }
+  th { background: var(--azul-s); color: var(--azul-esc); }
+  table.grande { font-size: 16pt; } table.grande td:first-child { width: 22%; font-weight: 700; white-space: nowrap; }
+  tr.verde td { background: #E3F5E9; } tr.amarelo td { background: #FFF3CC; } tr.vermelho td { background: #FDE0DC; }
+  table.escrever { font-size: 13pt; table-layout: fixed; } table.escrever td { height: 17mm; vertical-align: middle; } table.escrever th:first-child { width: 17%; } table.escrever th:nth-child(2) { width: 11%; } table.escrever th:nth-child(3) { width: 16%; } table.escrever th:nth-child(4) { width: 13%; } table.escrever td:first-child { font-weight: 700; } table.escrever td:nth-child(3) { text-align: center; }
+  .campo { display: flex; gap: 10px; align-items: flex-end; margin: 10px 0; } .campo span { white-space: nowrap; font-weight: 700; } .campo i { flex: 1; border-bottom: 2px dotted #46607A; height: 1.2em; }
+  .linhas i { display: block; border-bottom: 2px dotted #9CB3CC; height: 13mm; }
+  .tels { display: flex; gap: 12px; margin: 12px 0; } .tels div { flex: 1; border: 3px solid var(--verm); border-radius: 12px; padding: 8px 12px; text-align: center; background: #fff; }
+  .tels b { display: block; font-size: 28pt; color: var(--verm); letter-spacing: .02em; } .tels span { font-size: 14pt; font-weight: 700; }
+  .figs { display: flex; gap: 10px; margin: 4px 0 8px; } .figs figure { flex: 1; margin: 0; background: var(--azul-s); border-radius: 12px; padding: 6px; text-align: center; }
+  .figs svg { width: 100%; height: 52mm; display: block; } .figs figcaption { font-size: 12pt; font-weight: 700; color: var(--azul-esc); }
+  .capa h1 { font-size: 34pt; } .capa .marca { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; } .capa .marca img { width: 64px; height: 64px; }
+  .rodape-pag { position: absolute; bottom: 7mm; left: 14mm; right: 14mm; font-size: 10pt; color: #6a7f94; display: flex; justify-content: space-between; }
+  .pagina.vermelho-pag header { border-color: var(--verm); } .pagina.vermelho-pag h1 { color: var(--verm); }
+  @media print {
+    body { background: #fff; } .barra { display: none; }
+    .pagina { margin: 0; box-shadow: none; width: auto; min-height: 0; height: 265mm; padding: 0; break-after: page; overflow: hidden; }
+    .rodape-pag { bottom: 0; left: 0; right: 0; }
+  }
+</style>
+</head>
+<body>
+<div class="barra"><span>Manual em papel para quem não usa a aplicação</span><button id="imprimir">🖨️ Imprimir</button><a href="manual-respirar.pdf" download>PDF</a><a href="index.html">Aplicação</a></div>
+<main id="manual"></main>
+<script src="logica.js"></script>
+<script src="plano.js"></script>
+<script src="figuras-dados.js"></script>
+<script src="figura.js"></script>
+<script src="manual-conteudo.js"></script>
+<script>
+(function () {
+  "use strict";
+  const paginas = RManual(RPlano, RLogica);
+  const raiz = document.getElementById("manual");
+  const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+  const RESPIRAR = (r, txt) => `<svg viewBox="0 0 240 170"><circle cx="120" cy="78" r="${r}" fill="#1565C0" opacity=".85"/><text x="120" y="160" text-anchor="middle" font-size="18" font-weight="700" fill="#0B3D73">${txt}</text></svg>`;
+  function bloco(b) {
+    switch (b.t) {
+      case "p": { const e = el("p", null, b.txt); if (b.forte) e.style.fontWeight = "700"; return e; }
+      case "lista": { const u = el("ul"); for (const i of b.itens) u.append(el("li", null, b.marca + " " + i)); return u; }
+      case "caixa": { const d = el("div", "caixa " + b.cor); if (b.titulo) d.append(el("h2", null, b.titulo)); b.blocos.forEach(x => d.append(bloco(x))); return d; }
+      case "tabela": {
+        const t = el("table", (b.grande ? "grande " : "") + (b.escrever ? "escrever" : ""));
+        const tr = el("tr"); b.cab.forEach(c => tr.append(el("th", null, c))); const th = el("thead"); th.append(tr); t.append(th);
+        const tb = el("tbody"); b.linhas.forEach((l, i) => { const r = el("tr", b.cores ? b.cores[i] : null); l.forEach(c => r.append(el("td", null, c))); tb.append(r); }); t.append(tb);
+        return t;
+      }
+      case "campos": { const d = el("div"); b.itens.forEach(i => { const c = el("div", "campo"); c.append(el("span", null, i + ":"), el("i")); d.append(c); }); return d; }
+      case "linhas": { const d = el("div", "linhas"); for (let i = 0; i < b.n; i++) d.append(el("i")); return d; }
+      case "telefones": { const d = el("div", "tels"); b.itens.forEach(([n, t]) => { const x = el("div"); x.append(el("span", null, n), el("b", null, t)); d.append(x); }); return d; }
+      case "figura": {
+        const d = el("div", "figs"), ex = { ...FIGURAS[b.ex], nome: b.nome };
+        [[0, "Começo"], [1, "Fim do movimento"]].forEach(([t, leg]) => { const f = el("figure"); f.innerHTML = figuraSvgEstatica(ex, t); f.append(el("figcaption", null, leg)); d.append(f); });
+        return d;
+      }
+      case "figura-respirar": {
+        const d = el("div", "figs");
+        [[22, "Inspire pelo nariz: 1, 2"], [40, "Sopre devagar: 1, 2, 3, 4"]].forEach(([r, txt]) => { const f = el("figure"); f.innerHTML = RESPIRAR(r, txt); d.append(f); });
+        return d;
+      }
+    }
+    return el("div");
+  }
+  paginas.forEach((pg, n) => {
+    const s = el("section", "pagina" + (pg.id === "capa" ? " capa" : "") + (pg.cor === "vermelho" ? " vermelho-pag" : ""));
+    s.id = pg.id;
+    if (pg.id === "capa") {
+      const m = el("div", "marca"); m.innerHTML = '<img src="icones/icone.svg" alt=""><b style="font-size:16pt;color:#0B3D73">Respirar em Comunidade</b>'; s.append(m);
+    }
+    const hd = el("header"); if (pg.icone) hd.append(el("span", "ic", pg.icone));
+    const tt = el("div"); tt.append(el("h1", null, pg.titulo)); if (pg.sub && pg.sub !== pg.titulo) tt.append(el("p", "sub", pg.sub)); hd.append(tt); s.append(hd);
+    pg.blocos.forEach(b => s.append(bloco(b)));
+    const rp = el("div", "rodape-pag"); rp.append(el("span", null, "Respirar em Comunidade · não substitui a avaliação clínica"), el("span", null, String(n + 1))); s.append(rp);
+    raiz.append(s);
+  });
+  document.getElementById("imprimir").addEventListener("click", () => print());
+  document.documentElement.dataset.pronto = "1";
+})();
+</script>
+</body>
+</html>
