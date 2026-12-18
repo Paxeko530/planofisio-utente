@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1565C0">
+<title>Instalar · Respirar em Comunidade</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icones/icone.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icones/apple-touch-icon.png">
+<link rel="stylesheet" href="estilo.css">
+<style>
+  .passos{padding-left:1.3em} .passos li{margin:8px 0}
+  .cartaz{text-align:center}
+  .cartaz .qr{max-width:340px}
+  @media print{ .cartaz .qr{max-width:10cm} .card{border:none} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="topo">
+    <div class="marca"><img src="icones/icone.svg" alt="" width="28" height="28"><span>Respirar em Comunidade</span></div>
+    <h1>Instalar a aplicação</h1>
+    <p class="sub">Leia o código com a câmara do telemóvel</p>
+  </header>
+
+  <div class="card cartaz">
+    <div class="qr" id="qr" aria-label="Código QR para abrir e instalar a aplicação" role="img"></div>
+    <p class="link-texto" id="url"></p>
+    <p class="muted nao-imprimir" id="aviso-local" hidden>Esta página não está num endereço público https: o código só funciona nos telemóveis depois de a aplicação ser publicada.</p>
+    <div class="linha nao-imprimir">
+      <button class="btn prim grande" id="instalar" hidden>📲 Instalar agora</button>
+    </div>
+    <div class="linha nao-imprimir">
+      <a class="btn" href="index.html">Abrir a aplicação</a>
+      <button class="btn" onclick="print()">🖨️ Imprimir cartaz</button>
+      <a class="btn" href="qr-instalar.png" download>Descarregar QR (PNG)</a>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Android (Chrome)</h2>
+    <ol class="passos">
+      <li>Abra a câmara e aponte para o código QR. Toque no link que aparece.</li>
+      <li>Toque em <b>Instalar</b> no aviso em baixo, ou no menu <b>⋮</b> e depois em <b>Instalar aplicação</b> (ou <b>Adicionar ao ecrã principal</b>).</li>
+      <li>O ícone azul <b>Respirar</b> fica no ecrã principal.</li>
+    </ol>
+  </div>
+  <div class="card">
+    <h2>iPhone (Safari)</h2>
+    <ol class="passos">
+      <li>Abra a câmara e aponte para o código QR. Toque no link (abre no Safari).</li>
+      <li>Toque no botão <b>Partilhar</b> (quadrado com seta para cima).</li>
+      <li>Escolha <b>Adicionar ao ecrã principal</b> e depois <b>Adicionar</b>.</li>
+    </ol>
+  </div>
+  <div class="card azul">
+    <p><b>Depois de instalar:</b> abra o link ou o QR do <b>seu plano</b>, que o fisioterapeuta lhe dá. A aplicação funciona sem internet e os registos ficam no seu telemóvel.</p>
+  </div>
+  <p class="aviso-clinico">Esta aplicação não substitui a avaliação clínica. Em emergência, ligue 112.</p>
+</div>
+<script src="qrcode.js"></script>
+<script>
+(function () {
+  "use strict";
+  // O QR aponta para a pasta da aplicação no endereço onde esta página está publicada.
+  var url = location.href.split("#")[0].split("?")[0].replace(/instalar\.html$/, "");
+  var q = qrcode(0, "M"); q.addData(url, "Byte"); q.make();
+  document.getElementById("qr").innerHTML = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+  document.getElementById("url").textContent = url;
+  if (location.protocol !== "https:") document.getElementById("aviso-local").hidden = false;
+
+  var pedido = null, b = document.getElementById("instalar");
+  addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); pedido = e; b.hidden = false; });
+  b.addEventListener("click", function () { if (!pedido) return; pedido.prompt(); pedido.userChoice.finally(function () { pedido = null; b.hidden = true; }); });
+  if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(function () {});
+})();
+</script>
+</body>
+</html>

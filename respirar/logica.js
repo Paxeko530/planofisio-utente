@@ -1,0 +1,271 @@
+/* Respirar em Comunidade — lógica sem interface (testada em tests/respirar.test.js).
+   Plano, registos, alertas, adesão e progressão, segundo o documento do projeto
+   (Tabela 6, Apêndice C e critérios de segurança). Corre no navegador e no Node. */
+(function (raiz, fabrica) {
+  const m = fabrica();
+  if (typeof module === "object" && module.exports) module.exports = m;
+  else raiz.RLogica = m;
+})(typeof self !== "undefined" ? self : this, function () {
+  "use strict";
+
+  const SEMANAS = 12;
+  const SESSOES_CASA = 20;          // 2 por semana, da semana 3 à 12
+  const SEMANA_INICIO_CASA = 3;
+  const DIA = 86400000;
+
+  /* ---------- datas (AAAA-MM-DD, sem horas) ---------- */
+  const paraDia = s => Date.parse(s + "T00:00:00Z");
+  const deDia = n => new Date(n).toISOString().slice(0, 10);
+  const somaDias = (s, n) => deDia(paraDia(s) + n * DIA);
+  const diasEntre = (a, b) => Math.round((paraDia(b) - paraDia(a)) / DIA);
+  const diaSemana = s => new Date(paraDia(s)).getUTCDay();   // 0 = domingo
+
+  /* Semana do programa (1..12) para uma data, contando a partir do início do programa. */
+  function semanaDoPrograma(inicio, data) {
+    const d = diasEntre(inicio, data);
+    if (d < 0) return 0;
+    return Math.floor(d / 7) + 1;
+  }
+
+  /* Mês do programa (1..3): define a progressão da marcha e das séries. */
+  const mesDoPrograma = sem => sem <= 4 ? 1 : sem <= 8 ? 2 : 3;
+
+  /* ---------- codificação dos links (plano e registos vão depois do #) ---------- */
+  function b64url(bytes) {
+    let s = "";
+    for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+    const b = typeof btoa === "function" ? btoa(s) : Buffer.from(s, "binary").toString("base64");
+    return b.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+  function deB64url(t) {
+    const b = t.replace(/-/g, "+").replace(/_/g, "/");
+    const s = typeof atob === "function" ? atob(b) : Buffer.from(b, "base64").toString("binary");
+    const u = new Uint8Array(s.length);
+    for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
+    return u;
+  }
+  const codifica = obj => b64url(new TextEncoder().encode(JSON.stringify(obj)));
+  function descodifica(t) {
+    try { return JSON.parse(new TextDecoder().decode(deB64url(String(t || "").trim()))); }
+    catch (e) { return null; }
+  }
+
+  /* ---------- plano ---------- */
+  const NIVEIS = [1, 2, 3];
+  const DIAS_NOMES = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
+
+  /* Valida e normaliza um plano vindo de um link. Devolve null se não servir. */
+  function validaPlano(p) {
+    if (!p || typeof p !== "object") return null;
+    const nv = Number(p.nv);
+    if (!NIVEIS.includes(nv)) return null;
+    if (typeof p.c !== "string" || !p.c.trim()) return null;
+    if (typeof p.ini !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(p.ini)) return null;
+    const d = Array.isArray(p.d) ? [...new Set(p.d.map(Number).filter(x => x >= 0 && x <= 6))].sort() : [];
+    if (d.length === 0) return null;
+    return {
+      v: 1, c: p.c.trim().slice(0, 30), n: String(p.n || "").slice(0, 30), nv, ini: p.ini, d,
+      cam: p.cam !== false, ox: !!p.ox, o2: String(p.o2 || "").slice(0, 120),
+      tel: String(p.tel || "").replace(/\D/g, "").slice(0, 15), nf: String(p.nf || "").slice(0, 40),
+      fora: Array.isArray(p.fora) ? p.fora.filter(x => typeof x === "string").slice(0, 20) : [],
+      nota: String(p.nota || "").slice(0, 400), ver: Number(p.ver) || 1,
+    };
+  }
+
+  /* Dias previstos de sessão em casa até (e incluindo) uma data. */
+  function sessoesPrevistasAte(plano, ate) {
+    const inicioCasa = somaDias(plano.ini, (SEMANA_INICIO_CASA - 1) * 7);
+    const fim = somaDias(plano.ini, SEMANAS * 7 - 1);
+    const lim = ate < fim ? ate : fim;
+    const dias = [];
+    for (let s = inicioCasa; s <= lim; s = somaDias(s, 1)) if (plano.d.includes(diaSemana(s))) dias.push(s);
+    return dias;
+  }
+
+  const eDiaDeSessao = (plano, data) => {
+    const sem = semanaDoPrograma(plano.ini, data);
+    return sem >= SEMANA_INICIO_CASA && sem <= SEMANAS && plano.d.includes(diaSemana(data));
+  };
+
+  /* ---------- escala de Borg modificada (0–10) ---------- */
+  const BORG = [
+    [0, "Nada"], [1, "Muito, muito ligeira"], [2, "Ligeira"], [3, "Moderada"], [4, "Um pouco intensa"],
+    [5, "Intensa"], [6, "Intensa +"], [7, "Muito intensa"], [8, "Muito intensa +"], [9, "Muito, muito intensa"], [10, "Máxima"],
+  ];
+  /* Cor de cada número: verde (0–3), amarelo (4–6, a zona de treino), vermelho (7–10). */
+  const zonaBorg = n => n <= 3 ? "verde" : n <= 6 ? "amarelo" : "vermelho";
+
+  /* ---------- ocorrências ---------- */
+  const OCORRENCIAS = [
+    { id: "ar", nome: "Falta de ar invulgar", alarme: true },
+    { id: "tont", nome: "Tonturas", alarme: true },
+    { id: "peito", nome: "Dor ou aperto no peito", alarme: true },
+    { id: "queda", nome: "Queda", alarme: true },
+    { id: "musc", nome: "Dor muscular ou articular", alarme: false },
+    { id: "febre", nome: "Mais expetoração ou febre", alarme: false },
+    { id: "urg", nome: "Ida à urgência ou internamento", alarme: true },
+  ];
+  const nomeOcorrencia = id => (OCORRENCIAS.find(o => o.id === id) || { nome: id }).nome;
+  const eAlarme = id => !!(OCORRENCIAS.find(o => o.id === id) || {}).alarme;
+
+  /* ---------- segurança antes de começar (oxímetro opcional) ---------- */
+  /* Devolve { nivel: "ok" | "cuidado" | "parar", msgs: [...] } */
+  function verificaAntes({ spo2, fc, sintomas }) {
+    const msgs = [];
+    let nivel = "ok";
+    const sobe = n => { if (n === "parar" || (n === "cuidado" && nivel === "ok")) nivel = n; };
+    if (Array.isArray(sintomas) && sintomas.length) {
+      sobe("parar");
+      msgs.push("Hoje não faça exercício. Se não melhorar, ligue SNS 24 (808 24 24 24) ou para o seu fisioterapeuta.");
+    }
+    if (spo2 != null && spo2 !== "") {
+      const s = Number(spo2);
+      if (s < 88) { sobe("parar"); msgs.push("Oxigénio abaixo de 88%: não comece. Sente-se e descanse. Se não melhorar, ligue 112."); }
+      else if (s <= 94) { sobe("cuidado"); msgs.push("Oxigénio entre 88% e 94%: faça só o que tolerar e volte a medir durante a sessão."); }
+    }
+    if (fc != null && fc !== "" && Number(fc) > 125) {
+      sobe("parar");
+      msgs.push("Pulsação em repouso acima de 125: não comece hoje e fale com o seu fisioterapeuta.");
+    }
+    return { nivel, msgs };
+  }
+
+  /* ---------- alertas de um registo (para o utente, no momento) ---------- */
+  function alertasDoRegisto(r) {
+    const a = [];
+    if (r.spo2 != null && r.spo2 !== "" && Number(r.spo2) < 88) a.push({ tipo: "spo2", grave: true, txt: `Oxigénio ${r.spo2}% (abaixo de 88%)` });
+    if (Number(r.ba) >= 7) a.push({ tipo: "borg", grave: true, txt: `Falta de ar ${r.ba} em 10` });
+    if (Number(r.bp) >= 7) a.push({ tipo: "borg", grave: false, txt: `Cansaço das pernas ${r.bp} em 10` });
+    for (const o of r.oc || []) if (eAlarme(o)) a.push({ tipo: "ocorrencia", grave: true, txt: nomeOcorrencia(o) });
+    return a;
+  }
+
+  /* ---------- alertas para o fisioterapeuta (todos os registos) ---------- */
+  /* registos: [{ id, data, tipo:"casa"|"caminhada", feita, ba, bp, spo2, fc, oc, ... }] */
+  function alertasFisio(plano, registos, hojeS) {
+    const out = [];
+    const feitas = registos.filter(r => r.feita).sort((x, y) => x.data < y.data ? -1 : x.data > y.data ? 1 : 0);
+    // Borg > 6 em duas sessões (falta de ar ou pernas), nos últimos 14 dias.
+    const desde = somaDias(hojeS, -13);
+    const altas = feitas.filter(r => r.data >= desde && (Number(r.ba) > 6 || Number(r.bp) > 6));
+    if (altas.length >= 2) out.push({ tipo: "borg", grave: true, txt: `Borg acima de 6 em ${altas.length} sessões nos últimos 14 dias`, datas: altas.map(r => r.data) });
+    for (const r of registos) {
+      if (r.spo2 != null && r.spo2 !== "" && Number(r.spo2) < 88) out.push({ tipo: "spo2", grave: true, txt: `SpO₂ ${r.spo2}% a ${r.data}`, datas: [r.data] });
+      const alarmes = (r.oc || []).filter(eAlarme);
+      if (alarmes.length) out.push({ tipo: "ocorrencia", grave: true, txt: `${alarmes.map(nomeOcorrencia).join(", ")} a ${r.data}`, datas: [r.data] });
+    }
+    // Ausência de registo: semanas já terminadas com menos sessões em casa registadas do que as previstas.
+    const semAtual = semanaDoPrograma(plano.ini, hojeS);
+    const emFalta = [];
+    for (let sem = SEMANA_INICIO_CASA; sem < Math.min(semAtual, SEMANAS + 1); sem++) {
+      const a = somaDias(plano.ini, (sem - 1) * 7), b = somaDias(a, 6);
+      const previstas = sessoesPrevistasAte(plano, b).filter(d => d >= a).length;
+      const registadas = registos.filter(r => r.tipo === "casa" && r.data >= a && r.data <= b).length;
+      if (registadas < previstas) emFalta.push(sem);
+    }
+    if (emFalta.length) out.push({ tipo: "falta", grave: false, txt: `Sem registo completo na${emFalta.length > 1 ? "s semanas" : " semana"} ${emFalta.join(", ")}` });
+    return out;
+  }
+
+  /* Sugestão de progressão: Borg (ar e pernas) abaixo de 4 nas duas últimas sessões em casa. */
+  function sugereProgressao(plano, registos) {
+    const casa = registos.filter(r => r.feita && r.tipo === "casa").sort((x, y) => x.data < y.data ? -1 : 1);
+    const ult = casa.slice(-2);
+    if (ult.length < 2) return null;
+    const baixo = ult.every(r => Number(r.ba) < 4 && Number(r.bp) < 4);
+    if (!baixo) return null;
+    return plano.nv < 3
+      ? `Borg abaixo de 4 nas duas últimas sessões: pode aumentar as repetições ou o tempo de marcha, ou passar ao nível ${plano.nv + 1}.`
+      : "Borg abaixo de 4 nas duas últimas sessões: pode aumentar as repetições ou o tempo de marcha.";
+  }
+
+  /* Adesão às sessões em casa: feitas / previstas até hoje (e das 20 do programa). */
+  function adesao(plano, registos, hojeS) {
+    const previstas = sessoesPrevistasAte(plano, hojeS).length;
+    const feitas = registos.filter(r => r.tipo === "casa" && r.feita).length;
+    const caminhadas = registos.filter(r => r.tipo === "caminhada" && r.feita).length;
+    return { previstas, feitas, caminhadas, total: SESSOES_CASA, pct: previstas ? Math.min(100, Math.round(feitas / previstas * 100)) : null };
+  }
+
+  /* ---------- registos compactos para enviar por mensagem ---------- */
+  const CAMPOS = ["id", "data", "tipo", "feita", "min", "mot", "ba", "bp", "spo2", "fc", "oc", "nota", "fe"];
+  function compactaRegistos(codigo, registos) {
+    return { c: codigo, r: registos.map(r => CAMPOS.map(k => r[k] === undefined ? null : r[k])) };
+  }
+  function expandeRegistos(o) {
+    if (!o || typeof o.c !== "string" || !Array.isArray(o.r)) return null;
+    const regs = o.r.filter(Array.isArray).map(l => {
+      const r = {};
+      CAMPOS.forEach((k, i) => { if (l[i] !== null && l[i] !== undefined) r[k] = l[i]; });
+      return r;
+    }).filter(r => typeof r.id === "string" && /^\d{4}-\d{2}-\d{2}$/.test(r.data || ""));
+    return { codigo: o.c, registos: regs };
+  }
+  /* Junta registos novos aos que já existiam (pelo id; o mais recente ganha). */
+  function juntaRegistos(antigos, novos) {
+    const m = new Map((antigos || []).map(r => [r.id, r]));
+    for (const r of novos || []) m.set(r.id, r);
+    return [...m.values()].sort((a, b) => a.data < b.data ? -1 : a.data > b.data ? 1 : (a.id < b.id ? -1 : 1));
+  }
+
+  /* Extrai o código de um link ou de texto colado: devolve { tipo: "p"|"r", dados } ou null. */
+  function leLinkColado(texto) {
+    const m = String(texto || "").match(/#(p|r)=([A-Za-z0-9_-]+)/);
+    if (!m) return null;
+    const dados = descodifica(m[2]);
+    return dados ? { tipo: m[1], dados } : null;
+  }
+
+  /* Texto legível do registo, para a mensagem enviada ao fisioterapeuta. */
+  function textoRegisto(r) {
+    if (!r.feita) return `${r.data}: sessão ${r.tipo === "caminhada" ? "de caminhada " : ""}não feita${r.mot ? " (" + r.mot + ")" : ""}`;
+    const partes = [`${r.data}: ${r.tipo === "caminhada" ? "caminhada" : "sessão em casa"}`];
+    if (r.min) partes.push(`${r.min} min`);
+    if (r.ba != null) partes.push(`falta de ar ${r.ba}/10`);
+    if (r.bp != null) partes.push(`pernas ${r.bp}/10`);
+    if (r.spo2) partes.push(`SpO2 ${r.spo2}%`);
+    if (r.fc) partes.push(`FC ${r.fc}`);
+    if (r.oc && r.oc.length) partes.push("ocorrências: " + r.oc.map(nomeOcorrencia).join(", "));
+    return partes.join(", ");
+  }
+
+  /* CSV para o relatório (separador ; para abrir no Excel em português). */
+  function csv(plano, registos) {
+    const esc = v => { const s = v == null ? "" : String(v); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+    const linhas = [["codigo", "data", "tipo", "feita", "minutos", "motivo", "borg_falta_ar", "borg_pernas", "spo2", "fc", "ocorrencias", "nota"]];
+    for (const r of registos) linhas.push([plano.c, r.data, r.tipo, r.feita ? "sim" : "não", r.min, r.mot, r.ba, r.bp, r.spo2, r.fc, (r.oc || []).map(nomeOcorrencia).join(" | "), r.nota]);
+    return "\uFEFF" + linhas.map(l => l.map(esc).join(";")).join("\r\n");
+  }
+
+  /* Ficheiro de calendário com lembretes semanais nos dias das sessões em casa. */
+  function criaIcs({ plano, hora, agoraISO, url }) {
+    const [hh, mm] = hora.split(":").map(Number);
+    const inicioCasa = somaDias(plano.ini, (SEMANA_INICIO_CASA - 1) * 7);
+    const fim = somaDias(plano.ini, SEMANAS * 7 - 1);
+    const codigos = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
+    let primeiro = inicioCasa;
+    while (!plano.d.includes(diaSemana(primeiro))) primeiro = somaDias(primeiro, 1);
+    const p2 = n => String(n).padStart(2, "0");
+    const dt = s => s.replace(/-/g, "") + "T" + p2(hh) + p2(mm) + "00";
+    const carimbo = agoraISO.replace(/[-:]/g, "").replace(/\.\d+/, "");
+    const linhas = [
+      "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Respirar em Comunidade//PT", "CALSCALE:GREGORIAN",
+      "BEGIN:VEVENT", "UID:respirar-" + plano.c.replace(/[^A-Za-z0-9-]/g, "") + "@respirar", "DTSTAMP:" + carimbo,
+      "DTSTART:" + dt(primeiro), "DURATION:PT45M",
+      "RRULE:FREQ=WEEKLY;BYDAY=" + plano.d.map(i => codigos[i]).join(",") + ";UNTIL=" + fim.replace(/-/g, "") + "T235959",
+      "SUMMARY:Exercícios em casa (Respirar em Comunidade)",
+      "DESCRIPTION:Abra a aplicação e registe a sessão." + (url ? "\\n" + url : ""),
+      "BEGIN:VALARM", "TRIGGER:-PT15M", "ACTION:DISPLAY", "DESCRIPTION:Exercícios daqui a 15 minutos", "END:VALARM",
+      "END:VEVENT", "END:VCALENDAR",
+    ];
+    return linhas.join("\r\n") + "\r\n";
+  }
+
+  return {
+    SEMANAS, SESSOES_CASA, SEMANA_INICIO_CASA, NIVEIS, DIAS_NOMES, BORG, OCORRENCIAS,
+    somaDias, diasEntre, diaSemana, semanaDoPrograma, mesDoPrograma,
+    codifica, descodifica, validaPlano, sessoesPrevistasAte, eDiaDeSessao,
+    zonaBorg, nomeOcorrencia, eAlarme, verificaAntes, alertasDoRegisto, alertasFisio, sugereProgressao, adesao,
+    compactaRegistos, expandeRegistos, juntaRegistos, leLinkColado, textoRegisto, csv, criaIcs,
+  };
+});
