@@ -188,7 +188,7 @@
   }
 
   /* ---------- registos compactos para enviar por mensagem ---------- */
-  const CAMPOS = ["id", "data", "tipo", "feita", "min", "mot", "ba", "bp", "spo2", "fc", "oc", "nota", "fe"];
+  const CAMPOS = ["id", "data", "tipo", "feita", "min", "mot", "ba", "bp", "spo2", "fc", "oc", "nota", "fe", "per"];   // acrescentar só no fim (links antigos)
   function compactaRegistos(codigo, registos) {
     return { c: codigo, r: registos.map(r => CAMPOS.map(k => r[k] === undefined ? null : r[k])) };
   }
@@ -221,6 +221,7 @@
     if (!r.feita) return `${r.data}: sessão ${r.tipo === "caminhada" ? "de caminhada " : ""}não feita${r.mot ? " (" + r.mot + ")" : ""}`;
     const partes = [`${r.data}: ${r.tipo === "caminhada" ? "caminhada" : "sessão em casa"}`];
     if (r.min) partes.push(`${r.min} min`);
+    if (r.per) partes.push(`percurso ${r.per}`);
     if (r.ba != null) partes.push(`falta de ar ${r.ba}/10`);
     if (r.bp != null) partes.push(`pernas ${r.bp}/10`);
     if (r.spo2) partes.push(`SpO2 ${r.spo2}%`);
@@ -229,11 +230,22 @@
     return partes.join(", ");
   }
 
+  /* Semana de segunda a domingo à volta de uma data: o que estava previsto e o que foi feito. */
+  function semanaVista(plano, registos, data) {
+    const seg = somaDias(data, -((diaSemana(data) + 6) % 7));
+    return Array.from({ length: 7 }, (_, i) => {
+      const d = somaDias(seg, i);
+      const doDia = registos.filter(r => r.data === d);
+      return { data: d, dia: diaSemana(d), sessao: eDiaDeSessao(plano, d), feita: doDia.some(r => r.tipo === "casa" && r.feita),
+        naoFeita: doDia.some(r => r.tipo === "casa" && !r.feita), caminhada: doDia.some(r => r.tipo === "caminhada" && r.feita), hoje: d === data, passado: d < data };
+    });
+  }
+
   /* CSV para o relatório (separador ; para abrir no Excel em português). */
   function csv(plano, registos) {
     const esc = v => { const s = v == null ? "" : String(v); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
-    const linhas = [["codigo", "data", "tipo", "feita", "minutos", "motivo", "borg_falta_ar", "borg_pernas", "spo2", "fc", "ocorrencias", "nota"]];
-    for (const r of registos) linhas.push([plano.c, r.data, r.tipo, r.feita ? "sim" : "não", r.min, r.mot, r.ba, r.bp, r.spo2, r.fc, (r.oc || []).map(nomeOcorrencia).join(" | "), r.nota]);
+    const linhas = [["codigo", "data", "tipo", "feita", "minutos", "percurso", "motivo", "borg_falta_ar", "borg_pernas", "spo2", "fc", "ocorrencias", "nota"]];
+    for (const r of registos) linhas.push([plano.c, r.data, r.tipo, r.feita ? "sim" : "não", r.min, r.per, r.mot, r.ba, r.bp, r.spo2, r.fc, (r.oc || []).map(nomeOcorrencia).join(" | "), r.nota]);
     return "\uFEFF" + linhas.map(l => l.map(esc).join(";")).join("\r\n");
   }
 
@@ -266,6 +278,6 @@
     somaDias, diasEntre, diaSemana, semanaDoPrograma, mesDoPrograma,
     codifica, descodifica, validaPlano, sessoesPrevistasAte, eDiaDeSessao,
     zonaBorg, nomeOcorrencia, eAlarme, verificaAntes, alertasDoRegisto, alertasFisio, sugereProgressao, adesao,
-    compactaRegistos, expandeRegistos, juntaRegistos, leLinkColado, textoRegisto, csv, criaIcs,
+    compactaRegistos, expandeRegistos, semanaVista, juntaRegistos, leLinkColado, textoRegisto, csv, criaIcs,
   };
 });

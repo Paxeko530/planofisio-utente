@@ -170,8 +170,10 @@
       topo("Bem-vindo", "Programa de exercício em casa para quem tem doença respiratória crónica"),
       h("div", { class: "card azul" },
         h("h2", null, "Sou utente"),
-        h("p", null, "Abra o link ou leia o código QR que o seu fisioterapeuta lhe deu. O seu plano aparece aqui e fica guardado neste telemóvel, mesmo sem internet."),
+        h("p", null, "O seu fisioterapeuta dá-lhe um código QR ou um link com o seu plano. O plano fica guardado neste telemóvel e funciona sem internet."),
+        h("div", { class: "linha" }, h("a", { class: "btn prim grande", href: "#abrir-plano" }, h("span", { class: "icone", "aria-hidden": "true" }, "📷"), "Abrir o meu plano")),
         h("div", { class: "linha" }, h("button", { class: "btn", onclick: () => { importaPlano(planoDemo(), true); } }, "Experimentar com um plano de demonstração"))),
+      cartaoInstalar(),
       h("div", { class: "card" },
         h("h2", null, "Sou fisioterapeuta"),
         h("p", null, "Crie o plano de cada utente, envie-o por link ou QR e acompanhe os registos."),
@@ -220,28 +222,111 @@
     poe(
       topo(`Olá${pl.n ? ", " + pl.n : ""}!`, fim ? "Programa concluído" : sem >= 1 ? `Semana ${sem} de 12 · Nível ${pl.nv}` : `O programa começa a ${dataPT(pl.ini)}`),
       estado,
+      cartaoInstalar(),
       h("div", { class: "card" },
         h("h2", null, "O seu progresso"),
         h("p", null, `${ad.feitas} de ${L.SESSOES_CASA} sessões em casa feitas`, ad.caminhadas ? ` · ${ad.caminhadas} caminhadas` : ""),
         h("div", { class: "barra-prog", role: "img", "aria-label": `${ad.feitas} de ${L.SESSOES_CASA} sessões` }, h("i", { style: `width:${Math.min(100, ad.feitas / L.SESSOES_CASA * 100)}%` })),
+        sem >= L.SEMANA_INICIO_CASA && !fim ? faixaSemana(a) : null,
         h("p", { class: "muted" }, "Dias das sessões: " + listaPT(pl.d.map(i => L.DIAS_NOMES[i])) + "."),
         a.registos.length ? h("div", { class: "linha" }, h("button", { class: "btn", onclick: () => enviaAoFisio() }, "📤 Enviar registos ao fisioterapeuta")) : null),
       pl.nota ? h("div", { class: "card amarelo" }, h("b", null, "Nota do fisioterapeuta: "), pl.nota) : null,
       pl.o2 ? h("div", { class: "card amarelo" }, h("b", null, "Oxigénio: "), pl.o2) : null,
-      h("h2", { style: "margin:18px 0 10px" }, "Os seus exercícios"),
+      h("h2", { style: "margin:18px 0 4px" }, "Os seus exercícios"),
+      h("p", { class: "muted", style: "margin:0 0 10px" }, "Toque num exercício para ver como se faz."),
       exs.map(cartaoExercicio),
       cartaoQuandoParar(),
       avisoClinico());
   }
 
+  /* Lista curta: toque num exercício para ver a figura e ouvir (a figura só é criada quando abre). */
   function cartaoExercicio(e) {
     const fala_ = `${e.nome}. ${e.dose} ${e.dica || ""}`;
-    return h("div", { class: "card ex" },
-      h("div", { class: "cab" }, h("span", { class: "icone", "aria-hidden": "true" }, e.icone), h("div", null, h("div", { class: "bloco" }, e.bloco), h("h3", null, e.nome))),
-      figura(e),
-      h("p", { class: "dose" }, e.dose),
-      e.dica ? h("p", { class: "dica" }, "💡 " + e.dica) : null,
-      h("div", { class: "linha" }, botaoOuvir(fala_, "Ouvir: " + e.nome)));
+    const corpo = h("div", { class: "ex-corpo" });
+    const det = h("details", { class: "card ex", ontoggle: () => {
+      if (det.open && !corpo.firstChild) corpo.append(...[figura(e), e.dica ? h("p", { class: "dica" }, "💡 " + e.dica) : null, h("div", { class: "linha" }, botaoOuvir(fala_, "Ouvir: " + e.nome))].filter(Boolean));
+    } },
+      h("summary", null, h("span", { class: "icone", "aria-hidden": "true" }, e.icone),
+        h("span", { class: "ex-txt" }, h("span", { class: "bloco" }, e.bloco), h("b", null, e.nome), h("span", { class: "ex-dose" }, e.dose))),
+      corpo);
+    return det;
+  }
+
+  /* Semana de segunda a domingo: ✓ feita, ○ prevista, ✗ não feita, 🚶 caminhada. */
+  function faixaSemana(a) {
+    const dias = L.semanaVista(a.plano, a.registos, hoje());
+    const curto = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+    return h("ol", { class: "semana", "aria-label": "Esta semana" }, dias.map(d => {
+      const est = d.feita ? ["feita", "✓", "sessão feita"] : d.naoFeita ? ["nao", "✗", "sessão não feita"] : d.sessao ? [d.passado ? "falta" : "prevista", d.passado ? "!" : "●", d.passado ? "sessão sem registo" : "sessão prevista"] : d.caminhada ? ["cam", "🚶", "caminhada"] : ["livre", "", "sem sessão"];
+      return h("li", { class: "dia " + est[0] + (d.hoje ? " hoje" : ""), "aria-label": `${L.DIAS_NOMES[d.dia]}: ${est[2]}${d.hoje ? " (hoje)" : ""}` },
+        h("span", { class: "dia-n", "aria-hidden": "true" }, curto[d.dia]), h("span", { class: "dia-e", "aria-hidden": "true" }, est[1]));
+    }));
+  }
+
+  /* ---------- instalar a app (Android: botão; iPhone: instruções) ---------- */
+  let pedidoInstalar = null;
+  addEventListener("beforeinstallprompt", e => { e.preventDefault(); pedidoInstalar = e; if (/^#?(hoje|inicio)?$/.test(location.hash)) desenha(); });
+  const instalada = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+  function cartaoInstalar() {
+    if (instalada() || prefs().semInstalar) return null;
+    const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
+    if (!pedidoInstalar && !ios) return null;
+    const fechar = h("button", { class: "btn sec", onclick: () => { const q = prefs(); q.semInstalar = true; grava(K_PREF, q); desenha(); } }, "Agora não");
+    return h("div", { class: "card azul" }, h("h3", null, "📲 Instale a aplicação"),
+      ios ? h("p", null, "Toque em Partilhar (quadrado com seta) e depois em «Adicionar ao ecrã principal». Depois de instalar, abra a aplicação e leia outra vez o código QR do seu plano.")
+        : h("p", null, "Fica com um ícone no ecrã principal e abre sem internet."),
+      h("div", { class: "linha" }, !ios ? h("button", { class: "btn prim", onclick: () => { pedidoInstalar.prompt(); pedidoInstalar.userChoice.finally(() => { pedidoInstalar = null; desenha(); }); } }, "Instalar") : null, fechar));
+  }
+
+  /* ---------- abrir o plano: ler o QR com a câmara ou colar o link ---------- */
+  let camara = null;
+  function paraCamara() { if (camara) { camara.getTracks().forEach(t => t.stop()); camara = null; } }
+  addEventListener("hashchange", paraCamara);
+  function carregaJsQR() {
+    if (window.jsQR) return Promise.resolve();
+    return new Promise((ok, falha) => { const s = h("script", { src: "jsqr.js" }); s.onload = ok; s.onerror = falha; document.head.append(s); });
+  }
+  function recebeTexto(texto, erro) {
+    const l = L.leLinkColado(texto);
+    const pl = l && l.tipo === "p" ? L.validaPlano(l.dados) : null;
+    if (!pl) { erro.textContent = "Este código não é um plano do Respirar em Comunidade. Peça outro ao seu fisioterapeuta."; return false; }
+    paraCamara(); importaPlano(pl); return true;
+  }
+  function ecraAbrirPlano() {
+    const erro = h("p", { class: "erro", role: "alert" });
+    const video = h("video", { class: "leitor", playsinline: true, muted: true, hidden: true, "aria-label": "Imagem da câmara" });
+    const campo = h("input", { id: "ap-link", type: "url", placeholder: "Cole aqui o link do plano", autocomplete: "off" });
+    const ler = async () => {
+      erro.textContent = "";
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { erro.textContent = "Este telemóvel não deixa usar a câmara aqui. Use a câmara normal do telemóvel ou cole o link."; return; }
+      try {
+        await carregaJsQR();
+        camara = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
+      } catch (e) { erro.textContent = "Não foi possível abrir a câmara. Autorize o acesso à câmara ou cole o link."; return; }
+      video.srcObject = camara; video.hidden = false; await video.play().catch(() => {});
+      const tela = document.createElement("canvas"), cx = tela.getContext("2d", { willReadFrequently: true });
+      const passo = () => {
+        if (!camara || !video.isConnected) return paraCamara();
+        if (video.readyState >= 2 && video.videoWidth) {
+          tela.width = video.videoWidth; tela.height = video.videoHeight; cx.drawImage(video, 0, 0);
+          const c = window.jsQR(cx.getImageData(0, 0, tela.width, tela.height).data, tela.width, tela.height, { inversionAttempts: "dontInvert" });
+          if (c && c.data && recebeTexto(c.data, erro)) return;
+        }
+        requestAnimationFrame(passo);
+      };
+      requestAnimationFrame(passo);
+    };
+    poeAbas(atual() ? ABAS_UT : null, "ajuda");
+    poe(topo("Abrir o meu plano", "Leia o código QR que o fisioterapeuta lhe deu"),
+      h("div", { class: "card" },
+        h("div", { class: "linha" }, h("button", { class: "btn prim grande", onclick: ler }, h("span", { class: "icone", "aria-hidden": "true" }, "📷"), "Ler o código QR")),
+        video,
+        h("p", { class: "muted" }, "Aponte a câmara para o código. Quando o ler, o plano abre sozinho.")),
+      h("div", { class: "card" },
+        h("label", { for: "ap-link" }, "Ou cole o link do plano"), campo,
+        h("div", { class: "linha" }, h("button", { class: "btn", onclick: () => recebeTexto(campo.value, erro) }, "Abrir"))),
+      erro,
+      h("div", { class: "rodape" }, h("a", { href: atual() ? "#hoje" : "#inicio" }, "← Voltar")));
   }
 
   /* ---------- sessão guiada ---------- */
@@ -259,17 +344,109 @@
       location.hash = "#registar";
       return;
     }
+    if (s.verBorg) return ecraBorgMeio(a);
+    mantemEcraLigado();
     const e = exs[s.passo];
+    const seguinte = feito => {
+      if (feito) s.feitos.add(e.id);
+      if (feito && e.id === "marcha") s.verBorg = true;   // a meio da sessão: como está a falta de ar?
+      s.passo++; desenha(); scrollTo(0, 0);
+    };
     poe(
       topo(e.nome, `Passo ${s.passo + 1} de ${exs.length} · ${e.bloco}`),
+      h("div", { class: "barra-prog fina", role: "img", "aria-label": `Passo ${s.passo + 1} de ${exs.length}` }, h("i", { style: `width:${(s.passo + 1) / exs.length * 100}%` })),
       h("div", { class: "card ex" }, figura(e), h("p", { class: "dose" }, e.dose), e.dica ? h("p", { class: "dica" }, "💡 " + e.dica) : null,
         h("div", { class: "linha" }, botaoOuvir(`${e.nome}. ${e.dose} ${e.dica || ""}`, "Ouvir: " + e.nome))),
+      e.tempos ? cronometro(e.tempos) : null,
       h("div", { class: "linha" },
-        h("button", { class: "btn prim grande", onclick: () => { s.feitos.add(e.id); s.passo++; desenha(); scrollTo(0, 0); } }, "✅ Feito, seguinte"),
-        h("button", { class: "btn", onclick: () => { s.passo++; desenha(); scrollTo(0, 0); } }, "Saltar este")),
+        h("button", { class: "btn prim grande", onclick: () => seguinte(true) }, "✅ Feito, seguinte"),
+        h("button", { class: "btn", onclick: () => seguinte(false) }, "Saltar este")),
       h("div", { class: "linha" },
-        h("button", { class: "btn perigo", onclick: () => { rascunho = { tipo: "casa", feita: true, min: Math.max(1, Math.round((Date.now() - s.inicio) / 60000)), feitos: [...s.feitos], parou: true }; sessaoAtual = null; location.hash = "#registar"; } }, "⛔ Sinto-me mal, parar")),
+        h("button", { class: "btn perigo", onclick: () => paraSessao(a) }, "⛔ Sinto-me mal, parar")),
       h("div", { class: "rodape" }, h("button", { onclick: () => { s.passo = Math.max(-1, s.passo - 1); desenha(); } }, "← Voltar ao passo anterior")));
+  }
+
+  function paraSessao() {
+    const s = sessaoAtual;
+    rascunho = { tipo: "casa", feita: true, min: Math.max(1, Math.round((Date.now() - s.inicio) / 60000)), feitos: [...s.feitos], parou: true, ba: s.baMeio ?? null };
+    sessaoAtual = null; location.hash = "#registar";
+  }
+
+  /* Depois da marcha: a falta de ar deve estar entre 4 e 6. */
+  function ecraBorgMeio(a) {
+    const s = sessaoAtual;
+    const resposta = h("div", { "aria-live": "polite" });
+    const escolhe = n => {
+      s.baMeio = n;
+      if (n >= 7) {
+        resposta.replaceChildren(h("div", { class: "alarme-ecra" }, h("h2", { style: "color:#fff" }, "Pare e descanse"),
+          h("p", null, "Sente-se e respire com os lábios semicerrados até a falta de ar baixar para 4 ou menos. Se não passar com repouso, peça ajuda."),
+          botoesEmergencia(),
+          h("div", { class: "linha" }, h("button", { class: "btn", onclick: () => { s.verBorg = false; desenha(); } }, "Já passou, continuar devagar"),
+            h("button", { class: "btn", onclick: () => paraSessao(a) }, "Parar a sessão"))));
+        fala("Pare e descanse. Sente-se e respire com os lábios semicerrados.");
+        return;
+      }
+      const txt = n >= 4 ? "Está no esforço certo. Continue assim." : "Pode caminhar um pouco mais depressa da próxima vez.";
+      resposta.replaceChildren(h("div", { class: "card " + (n >= 4 ? "verde" : "azul") }, h("p", null, h("b", null, txt))),
+        h("div", { class: "linha" }, h("button", { class: "btn prim grande", onclick: () => { s.verBorg = false; desenha(); scrollTo(0, 0); } }, "Continuar")));
+    };
+    const box = h("div", { class: "borg", role: "group", "aria-label": "Falta de ar agora" });
+    for (const [n, t] of L.BORG) box.append(h("button", { type: "button", class: L.zonaBorg(n), "aria-label": `${n}: ${t}`, onclick: ev => {
+      box.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", "false")); ev.currentTarget.setAttribute("aria-pressed", "true"); escolhe(n);
+    } }, h("b", null, String(n)), h("span", null, t)));
+    poe(topo("Como está a falta de ar?", "Agora, depois de caminhar"),
+      h("div", { class: "card" }, h("p", { class: "muted" }, "0 = nada · 4 a 6 = o esforço certo · 7 ou mais = demasiado"), box), resposta);
+  }
+
+  /* Cronómetro com etapas (ex.: caminhar 5 min, pausa 90 s), com som e voz em cada mudança. */
+  const mmss = n => `${String(Math.floor(n / 60)).padStart(2, "0")}:${String(n % 60).padStart(2, "0")}`;
+  function bip() {
+    try { if (navigator.vibrate) navigator.vibrate(300); } catch (e) { /* sem vibração */ }
+    try {
+      const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
+      const c = new C(), o = c.createOscillator(), g = c.createGain();
+      o.connect(g); g.connect(c.destination); o.frequency.value = 880; g.gain.value = 0.2;
+      o.start(); setTimeout(() => { o.stop(); c.close(); }, 400);
+    } catch (e) { /* sem som */ }
+  }
+  function cronometro(etapas) {
+    let i = 0, resta = etapas[0][1], relogio = null, fimEm = 0;
+    const rot = h("div", { class: "crono-rot" }), tempo = h("div", { class: "crono-t" }), info = h("p", { class: "muted" });
+    const botao = h("button", { class: "btn prim" });
+    const total = etapas.reduce((t, x) => t + x[1], 0);
+    const pinta = () => {
+      rot.textContent = i < etapas.length ? etapas[i][0] : "Terminado ✅";
+      tempo.textContent = mmss(Math.max(0, resta));
+      info.textContent = i < etapas.length ? `Etapa ${i + 1} de ${etapas.length} · total ${Math.round(total / 60)} min` : "Muito bem!";
+      botao.textContent = relogio ? "⏸ Pausa" : (i === 0 && resta === etapas[0][1] ? "▶ Iniciar cronómetro" : "▶ Continuar");
+      botao.hidden = i >= etapas.length;
+    };
+    const muda = () => {
+      i++; bip();
+      if (i >= etapas.length) { clearInterval(relogio); relogio = null; resta = 0; fala("Terminado. Muito bem."); }
+      else { resta = etapas[i][1]; fimEm = Date.now() + resta * 1000; fala(etapas[i][0]); }
+      pinta();
+    };
+    const tique = () => {
+      if (!botao.isConnected) { clearInterval(relogio); return; }
+      resta = Math.round((fimEm - Date.now()) / 1000);
+      if (resta <= 0) muda(); else pinta();
+    };
+    botao.addEventListener("click", () => {
+      if (relogio) { clearInterval(relogio); relogio = null; }
+      else { if (i === 0 && resta === etapas[0][1]) fala(etapas[0][0]); fimEm = Date.now() + resta * 1000; relogio = setInterval(tique, 250); }
+      pinta();
+    });
+    pinta();
+    return h("div", { class: "card crono" }, rot, tempo, info,
+      h("div", { class: "linha" }, botao, h("button", { class: "btn sec", onclick: () => { if (i < etapas.length) { const corria = !!relogio; muda(); if (!corria) pinta(); } } }, "Saltar etapa")));
+  }
+
+  /* Mantém o ecrã ligado durante a sessão (quando o telemóvel deixa). */
+  let trinco = null;
+  async function mantemEcraLigado() {
+    try { if (!trinco && navigator.wakeLock) { trinco = await navigator.wakeLock.request("screen"); trinco.addEventListener("release", () => { trinco = null; }); } } catch (e) { /* sem trinco */ }
   }
 
   function ecraAntes(a) {
@@ -356,6 +533,8 @@
       h("div", { class: "card" },
         h("label", { for: "r-min" }, "Quantos minutos?"),
         h("div", { class: "num" }, passo(-5), min, passo(5)),
+        r.tipo === "caminhada" ? [h("p", { class: "rotulo" }, "Que percurso fez?"),
+          grupo([["verde", "🟢 Verde"], ["amarelo", "🟡 Amarelo"], ["vermelho", "🔴 Vermelho"], ["outro", "Outro caminho"]], r.per || null, v => { r.per = v; })] : null,
         r.tipo === "casa" ? [h("p", { class: "rotulo" }, "Que exercícios fez?"),
           exs.map(e => { const c = h("input", { type: "checkbox", value: e.id, checked: feitos.has(e.id), onchange: ev => ev.target.checked ? feitos.add(e.id) : feitos.delete(e.id) });
             return h("label", { class: "caixa" }, c, h("span", null, e.icone + " " + e.nome)); })] : null),
@@ -385,6 +564,7 @@
         const s = spo2.value.trim(), f = fc.value.trim();
         if (s && (Number(s) < 50 || Number(s) > 100)) { erro.textContent = "O oxigénio tem de estar entre 50 e 100."; return; }
         if (f && (Number(f) < 30 || Number(f) > 230)) { erro.textContent = "A pulsação tem de estar entre 30 e 230."; return; }
+        if (r.tipo === "caminhada" && r.per) reg.per = r.per;
         Object.assign(reg, { min: Number(min.value) || null, ba: r.ba, bp: r.bp, spo2: s ? Number(s) : null, fc: f ? Number(f) : null, fe: r.tipo === "casa" ? [...feitos] : null });
       } else {
         reg.mot = r.mot === "Outro" ? (outroMot.value.trim() || "Outro") : r.mot || "";
@@ -632,8 +812,39 @@
           h("button", { class: "btn prim", onclick: async () => { try { await navigator.clipboard.writeText(link); toast("Link copiado."); } catch (e) { toast("Selecione e copie o link."); } } }, "Copiar link"),
           h("a", { class: "btn", href: "https://wa.me/?text=" + encodeURIComponent(texto), target: "_blank", rel: "noopener" }, "Enviar por WhatsApp"),
           navigator.share ? h("button", { class: "btn", onclick: () => navigator.share({ text: texto }).catch(() => {}) }, "Partilhar…") : null)),
-      h("p", { class: "muted" }, "Depois de ajustar o plano, envie o link novo: os registos do utente mantêm-se."),
+      h("p", { class: "muted" }, "Depois de ajustar o plano, envie o link novo: os registos do utente mantêm-se. Se o utente instalou a app no iPhone, deve abrir a app e tocar em «Abrir o meu plano» para ler o QR lá dentro."),
+      h("div", { class: "linha" }, h("a", { class: "btn", href: "#fisio/u/" + encodeURIComponent(cod) + "/papel" }, "🖨️ Plano e diário em papel (para quem não usa telemóvel)")),
       h("div", { class: "linha" }, h("a", { class: "btn", href: "#fisio/u/" + encodeURIComponent(cod) }, "Ver o utente"), h("a", { class: "btn", href: "#fisio" }, "Lista de utentes")));
+  }
+
+  /* Folha para imprimir: plano do Apêndice C com figuras, quando parar, o ginásio em casa e o diário semanal. */
+  function ecraPapel(cod) {
+    const u = fi().utentes[cod];
+    if (!u || !u.plano) { location.hash = "#fisio"; return; }
+    const pl = u.plano, exs = P.exerciciosDoPlano(pl);
+    const fig = e => {
+      if (typeof figuraSvgEstatica !== "function" || typeof FIGURAS === "undefined" || !FIGURAS[e.figura]) return null;
+      const d = h("div", { class: "papel-fig" }); d.innerHTML = figuraSvgEstatica({ ...FIGURAS[e.figura], nome: e.nome }, 1); return d;
+    };
+    const linhasDiario = [];
+    for (let sem = L.SEMANA_INICIO_CASA; sem <= L.SEMANAS; sem++) {
+      const tipos = ["Sessão em casa", "Sessão em casa"].concat(pl.cam && L.mesDoPrograma(sem) >= 2 ? ["Caminhada"] : []);
+      tipos.forEach((t, i) => linhasDiario.push(h("tr", null, i === 0 ? h("td", { rowspan: tipos.length }, h("b", null, "Sem. " + sem), h("br"), dataPT(L.somaDias(pl.ini, (sem - 1) * 7))) : null,
+        h("td", null, t), h("td", null, "☐ Sim ☐ Não"), h("td"), h("td"), h("td"), h("td"))));
+    }
+    poeAbas(null);
+    poe(h("div", { class: "nao-imprimir linha" }, h("button", { class: "btn prim", onclick: () => print() }, "🖨️ Imprimir"), h("a", { class: "btn", href: "#fisio/u/" + encodeURIComponent(cod) }, "← Voltar")),
+      topo(`O meu plano de exercícios em casa`, `${pl.n ? pl.n + " · " : ""}${cod} · Nível ${pl.nv} · Sessões: ${listaPT(pl.d.map(i => L.DIAS_NOMES[i]))}`),
+      h("div", { class: "card" }, h("p", null, "2 sessões por semana em casa (40 a 60 minutos), da semana 3 à 12. A falta de ar deve ficar entre 4 e 6 (escala de 0 a 10). Tenha o broncodilatador de alívio por perto."),
+        pl.o2 ? h("p", null, h("b", null, "Oxigénio: "), pl.o2) : null, pl.nota ? h("p", null, h("b", null, "Nota: "), pl.nota) : null),
+      h("div", { class: "papel-ex" }, exs.map(e => h("div", { class: "card" }, h("div", { class: "bloco" }, e.bloco), h("h3", null, e.icone + " " + e.nome), fig(e), h("p", null, e.dose), e.dica ? h("p", { class: "muted" }, e.dica) : null))),
+      h("div", { class: "card vermelho" }, h("h3", null, "Quando parar e pedir ajuda"), h("p", null, P.QUANDO_PARAR.join(" · ") + "."),
+        h("p", null, h("b", null, "Pare, sente-se e registe. Se não melhorar, ligue SNS 24 (808 24 24 24) ou 112."))),
+      h("div", { class: "card" }, h("h3", null, "O seu ginásio em casa"), h("p", null, "Cadeira firme sem braços e sem rodas, bancada ou lava-loiça, um degrau com corrimão, parede, garrafas de água de 0,5 L, 1 L e 1,5 L, meia grossa com 1 kg de arroz. A banda elástica é oferecida pelo projeto.")),
+      h("div", { class: "card papel-diario" }, h("h2", null, "Diário semanal"),
+        h("p", { class: "muted" }, "Falta de ar e cansaço das pernas de 0 a 10. Tenha o diário consigo nos contactos telefónicos. No fim de cada semana: teve alguma exacerbação, queda ou ida à urgência?"),
+        h("table", null, h("thead", null, h("tr", null, ["Semana", "Tipo", "Fiz?", "Minutos", "Falta de ar", "Pernas", "Ocorrências"].map(t => h("th", null, t)))), h("tbody", null, linhasDiario))),
+      avisoClinico());
   }
 
   function ecraUtente(cod) {
@@ -670,7 +881,8 @@
       h("div", { class: "card nao-imprimir" }, h("h2", null, "Plano e relatório"),
         h("div", { class: "linha" },
           h("a", { class: "btn prim", href: "#fisio/u/" + encodeURIComponent(cod) + "/editar" }, "Ajustar o plano"),
-          h("a", { class: "btn", href: "#fisio/u/" + encodeURIComponent(cod) + "/enviar" }, "Link e QR do plano")),
+          h("a", { class: "btn", href: "#fisio/u/" + encodeURIComponent(cod) + "/enviar" }, "Link e QR do plano"),
+          h("a", { class: "btn", href: "#fisio/u/" + encodeURIComponent(cod) + "/papel" }, "Plano e diário em papel")),
         h("div", { class: "linha" },
           h("button", { class: "btn", onclick: () => baixa(`respirar-${cod}-${d}.csv`, L.csv(pl, u.registos), "text/csv;charset=utf-8") }, "Exportar CSV"),
           h("button", { class: "btn", onclick: () => print() }, "Imprimir relatório")),
@@ -757,11 +969,13 @@
       if (partes[1] === "u" && partes[2]) {
         if (partes[3] === "editar") return ecraEditar(partes[2]);
         if (partes[3] === "enviar") return ecraEnviarPlano(partes[2]);
+        if (partes[3] === "papel") return ecraPapel(partes[2]);
         return ecraUtente(partes[2]);
       }
       return ecraFisio();
     }
     const a = atual();
+    if (partes[0] === "abrir-plano") return ecraAbrirPlano();
     if (!a || partes[0] === "inicio") return ecraInicio();
     if (partes[0] === "sessao") return ecraSessao(a);
     if (partes[0] === "registar") return ecraRegistar(a, params);

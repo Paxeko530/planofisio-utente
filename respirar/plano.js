@@ -65,9 +65,32 @@
       dica: "Deve sentir tensão confortável, nunca dor." },
   ];
 
+  /* Cronómetro da sessão guiada: lista de etapas [texto, segundos] para cada nível. */
+  const rep = (n, ...etapas) => Array.from({ length: n }, () => etapas).flat();
+  const TEMPOS = {
+    aquecer: [[["Aquecer", 600]], [["Aquecer", 600]], [["Aquecer", 600]]],
+    marcha: [
+      rep(4, ["Caminhe", 300], ["Pausa", 90]).slice(0, -1),
+      rep(2, ["Caminhe", 720], ["Pausa", 120]).slice(0, -1),
+      [["Caminhe", 1500]],
+    ],
+    equilibrio: [
+      rep(3, ["Pé direito", 10], ["Descanse", 15], ["Pé esquerdo", 10], ["Descanse", 15]).slice(0, -1),
+      rep(3, ["Pé direito", 20], ["Descanse", 15], ["Pé esquerdo", 20], ["Descanse", 15]).slice(0, -1),
+      rep(3, ["Pé direito", 20], ["Descanse", 15], ["Pé esquerdo", 20], ["Descanse", 15]).slice(0, -1),
+    ],
+    respirar: [[["Respire", 420]], [["Respire", 420]], [["Respire", 420]]],
+    alongar: [
+      rep(2, ["Peito e ombros", 30], ["Coxa da frente", 30], ["Parte de trás da coxa", 30], ["Gémeos", 30]),
+      rep(2, ["Peito e ombros", 30], ["Coxa da frente", 30], ["Parte de trás da coxa", 30], ["Gémeos", 30]),
+      rep(2, ["Peito e ombros", 30], ["Coxa da frente", 30], ["Parte de trás da coxa", 30], ["Gémeos", 30]),
+    ],
+  };
+  const temposDe = (id, nv) => (TEMPOS[id] ? TEMPOS[id][nv - 1] : null);
+
   /* Exercícios do plano de um utente, com a dose do seu nível (os que o fisioterapeuta tirou ficam de fora). */
   function exerciciosDoPlano(plano) {
-    return EXERCICIOS.filter(e => !(plano.fora || []).includes(e.id)).map(e => ({ ...e, dose: e.niveis[plano.nv - 1] }));
+    return EXERCICIOS.filter(e => !(plano.fora || []).includes(e.id)).map(e => ({ ...e, dose: e.niveis[plano.nv - 1], tempos: temposDe(e.id, plano.nv) }));
   }
 
   const QUANDO_PARAR = [
@@ -80,5 +103,5 @@
     "Oxigénio (SpO₂) abaixo de 88%",
   ];
 
-  return { EXERCICIOS, exerciciosDoPlano, QUANDO_PARAR };
+  return { EXERCICIOS, exerciciosDoPlano, QUANDO_PARAR, TEMPOS };
 });
