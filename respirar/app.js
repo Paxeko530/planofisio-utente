@@ -114,7 +114,7 @@
       h("h2", { style: "color:#5c130e" }, "Quando parar e pedir ajuda"),
       h("ul", null, P.QUANDO_PARAR.map(t => h("li", null, t))),
       h("p", null, h("b", null, "Pare, sente-se e registe. Se não melhorar:")),
-      botoesEmergencia(), h("div", { class: "linha" }, botaoOuvir(txt, "Ouvir quando parar")));
+      botoesEmergencia(), h("p", { class: "pequeno", style: "margin-top:12px" }, P.NORMAL), h("div", { class: "linha" }, botaoOuvir(txt + " " + P.NORMAL, "Ouvir quando parar")));
   }
   function botoesEmergencia() {
     return h("div", { class: "linha" },
@@ -235,6 +235,8 @@
     "Tenha sempre o broncodilatador de alívio por perto quando faz exercício ou caminha.",
     "Caminhar com alguém da família ou num grupo ajuda a manter o hábito.",
     "A meta é andar mais um pouco cada semana: 600 a 1100 passos por dia a mais do que no início já é uma grande conquista.",
+    "Para ser fisicamente ativo, tente chegar aos 7500 passos por dia e, aos poucos, aos 10 000, a um ritmo de 80 a 99 passos por minuto.",
+    "Procure fazer 150 a 300 minutos por semana de atividade moderada: as sessões em casa e as caminhadas contam.",
     "Não prenda a respiração ao fazer força. Sopre no momento do esforço.",
     "Um pouco de falta de ar durante o exercício é normal e seguro (4 a 6 em 10). Pare se chegar a 7.",
     "Se tiver uma crise, febre ou mais expetoração, não faça exercício e avise o seu fisioterapeuta.",
@@ -246,10 +248,10 @@
 
   /* Lista curta: toque num exercício para ver a figura e ouvir (a figura só é criada quando abre). */
   function cartaoExercicio(e) {
-    const fala_ = `${e.nome}. ${e.dose} ${e.dica || ""}`;
+    const fala_ = `${e.nome}. ${e.dose} ${e.como || ""} ${e.dica || ""}`;
     const corpo = h("div", { class: "ex-corpo" });
     const det = h("details", { class: "card ex", ontoggle: () => {
-      if (det.open && !corpo.firstChild) corpo.append(...[figura(e), e.dica ? h("p", { class: "dica" }, "💡 " + e.dica) : null, h("div", { class: "linha" }, botaoOuvir(fala_, "Ouvir: " + e.nome))].filter(Boolean));
+      if (det.open && !corpo.firstChild) corpo.append(...[figura(e), e.como ? h("p", null, e.como) : null, e.dica ? h("p", { class: "dica" }, "💡 " + e.dica) : null, h("div", { class: "linha" }, botaoOuvir(fala_, "Ouvir: " + e.nome))].filter(Boolean));
     } },
       h("summary", null, h("span", { class: "icone", "aria-hidden": "true" }, e.icone),
         h("span", { class: "ex-txt" }, h("span", { class: "bloco" }, e.bloco), h("b", null, e.nome), h("span", { class: "ex-dose" }, e.dose))),
@@ -310,8 +312,8 @@
     poe(
       topo(e.nome, `Passo ${s.passo + 1} de ${exs.length} · ${e.bloco}`),
       h("div", { class: "barra-prog fina", role: "img", "aria-label": `Passo ${s.passo + 1} de ${exs.length}` }, h("i", { style: `width:${(s.passo + 1) / exs.length * 100}%` })),
-      h("div", { class: "card ex" }, figura(e), h("p", { class: "dose" }, e.dose), e.dica ? h("p", { class: "dica" }, "💡 " + e.dica) : null,
-        h("div", { class: "linha" }, botaoOuvir(`${e.nome}. ${e.dose} ${e.dica || ""}`, "Ouvir: " + e.nome))),
+      h("div", { class: "card ex" }, figura(e), h("p", { class: "dose" }, e.dose), e.como ? h("p", null, e.como) : null, e.dica ? h("p", { class: "dica" }, "💡 " + e.dica) : null,
+        h("div", { class: "linha" }, botaoOuvir(`${e.nome}. ${e.dose} ${e.como || ""} ${e.dica || ""}`, "Ouvir: " + e.nome))),
       e.tempos ? cronometro(e.tempos) : null,
       h("div", { class: "linha" },
         h("button", { class: "btn prim grande", onclick: () => seguinte(true) }, "✅ Feito, seguinte"),
@@ -409,15 +411,18 @@
     const sintomas = new Set();
     const spo2 = h("input", { id: "a-spo2", type: "number", inputmode: "numeric", min: 70, max: 100, placeholder: "ex.: 95" });
     const fc = h("input", { id: "a-fc", type: "number", inputmode: "numeric", min: 30, max: 220, placeholder: "ex.: 80" });
+    const sis = h("input", { id: "a-sis", type: "number", inputmode: "numeric", min: 60, max: 260, placeholder: "máxima, ex.: 130" });
+    const dia = h("input", { id: "a-dia", type: "number", inputmode: "numeric", min: 30, max: 160, placeholder: "mínima, ex.: 80" });
     const saida = h("div", { "aria-live": "polite" });
-    const sint = [["febre", "Febre"], ["peito", "Dor ou aperto no peito"], ["ar", "Falta de ar maior do que o habitual"], ["tont", "Tonturas ou palpitações"]];
+    const ocIds = new Set(L.OCORRENCIAS.map(o => o.id));
     const verificar = () => {
-      const v = L.verificaAntes({ spo2: spo2.value, fc: fc.value, sintomas: [...sintomas] });
+      const v = L.verificaAntes({ spo2: spo2.value, fc: fc.value, sis: sis.value, dia: dia.value, sintomas: [...sintomas] });
       s.antes = { spo2: spo2.value, fc: fc.value };
       if (v.nivel === "parar") {
         saida.replaceChildren(h("div", { class: "alarme-ecra" }, h("h1", null, "⛔ Hoje não comece"), h("ul", null, v.msgs.map(m => h("li", null, m))), botoesEmergencia(),
           h("div", { class: "linha" }, h("button", { class: "btn", onclick: () => {
-            rascunho = { tipo: "casa", feita: false, mot: "Não me sentia bem", spo2: spo2.value, fc: fc.value, oc: [...sintomas] };
+            rascunho = { tipo: "casa", feita: false, mot: "Não me sentia bem", spo2: spo2.value, fc: fc.value, oc: [...sintomas].filter(x => ocIds.has(x)),
+              nota: L.SINAIS.filter(x => sintomas.has(x.id)).map(x => x.nome).join(", ") };
             sessaoAtual = null; location.hash = "#registar";
           } }, "Registar que não fiz e avisar o fisioterapeuta"))));
         return;
@@ -434,7 +439,7 @@
       topo("Antes de começar", "Verifique como se sente"),
       h("div", { class: "card" },
         h("p", { class: "rotulo" }, "Hoje tem algum destes sinais?"),
-        h("div", { class: "escolhas" }, sint.map(([id, t]) => h("button", { class: "escolha alarme", type: "button", "aria-pressed": "false",
+        h("div", { class: "escolhas" }, L.SINAIS.map(({ id, nome: t }) => h("button", { class: "escolha alarme", type: "button", "aria-pressed": "false",
           onclick: ev => { const b = ev.currentTarget; const on = b.getAttribute("aria-pressed") !== "true"; b.setAttribute("aria-pressed", on); on ? sintomas.add(id) : sintomas.delete(id); } }, t))),
         h("p", { class: "muted" }, "Se não tiver nenhum, avance.")),
       h("div", { class: "card" },
@@ -442,6 +447,11 @@
         h("label", { for: "a-spo2" }, "Oxigénio (SpO₂ %)"), spo2,
         h("label", { for: "a-fc" }, "Pulsação (batimentos por minuto)"), fc,
         h("p", { class: "muted" }, "Meça sentado, depois de 5 minutos de repouso. Se não tiver oxímetro, deixe em branco.")),
+      h("details", { class: "card" }, h("summary", { class: "rotulo", style: "margin:0;cursor:pointer" }, "Tensão arterial (se tiver aparelho)"),
+        h("label", { for: "a-sis" }, "Máxima (sistólica)"), sis, h("label", { for: "a-dia" }, "Mínima (diastólica)"), dia),
+      h("div", { class: "card azul" }, h("p", { class: "rotulo", style: "margin-top:0" }, "Tenha à mão:"),
+        h("ul", null, h("li", null, "Uma cadeira para descansar"), h("li", null, "Água"), h("li", null, "O broncodilatador de alívio"),
+          h("li", null, "O oxigénio no débito que o médico receitou, se o usa (não o altere sozinho)"))),
       saida,
       h("div", { class: "linha" }, h("button", { class: "btn prim grande", onclick: verificar }, "▶️ Começar")),
       h("div", { class: "rodape" }, h("a", { href: "#hoje", onclick: () => { sessaoAtual = null; } }, "Cancelar")));
@@ -694,7 +704,7 @@
       topo("O meu guião de exercícios em casa", `Nível ${pl.nv} · 2 sessões por semana, durante 10 semanas`),
       h("div", { class: "card" }, h("p", null, "2 sessões por semana em casa (40 a 60 minutos), com um dia de descanso entre elas. A falta de ar deve ficar entre 4 e 6 (escala de 0 a 10). Tenha o broncodilatador de alívio por perto."),
         pl.o2 ? h("p", null, h("b", null, "Oxigénio: "), pl.o2) : null, pl.nota ? h("p", null, h("b", null, "Nota: "), pl.nota) : null),
-      h("div", { class: "papel-ex" }, exs.map(e => h("div", { class: "card" }, h("div", { class: "bloco" }, e.bloco), h("h3", null, e.icone + " " + e.nome), fig(e), h("p", null, e.dose), e.dica ? h("p", { class: "muted" }, e.dica) : null))),
+      h("div", { class: "papel-ex" }, exs.map(e => h("div", { class: "card" }, h("div", { class: "bloco" }, e.bloco), h("h3", null, e.icone + " " + e.nome), fig(e), h("p", null, h("b", null, e.dose)), e.como ? h("p", { class: "muted" }, e.como) : null))),
       h("div", { class: "card vermelho" }, h("h3", null, "Quando parar e pedir ajuda"), h("p", null, P.QUANDO_PARAR.join(" · ") + "."),
         h("p", null, h("b", null, "Pare, sente-se e registe. Se não melhorar, ligue SNS 24 (808 24 24 24) ou 112."))),
       h("div", { class: "card" }, h("h3", null, "O seu ginásio em casa"), h("p", null, "Cadeira firme sem braços e sem rodas, bancada ou lava-loiça, um degrau com corrimão, parede, garrafas de água de 0,5 L, 1 L e 1,5 L, meia grossa com 1 kg de arroz. A banda elástica é oferecida pelo projeto.")),

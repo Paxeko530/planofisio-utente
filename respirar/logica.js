@@ -126,6 +126,7 @@
     { id: "ar", nome: "Falta de ar invulgar", alarme: true },
     { id: "tont", nome: "Tonturas", alarme: true },
     { id: "peito", nome: "Dor ou aperto no peito", alarme: true },
+    { id: "palp", nome: "Palpitações", alarme: true },
     { id: "queda", nome: "Queda", alarme: true },
     { id: "musc", nome: "Dor muscular ou articular", alarme: false },
     { id: "febre", nome: "Mais expetoração ou febre", alarme: false },
@@ -134,24 +135,47 @@
   const nomeOcorrencia = id => (OCORRENCIAS.find(o => o.id === id) || { nome: id }).nome;
   const eAlarme = id => !!(OCORRENCIAS.find(o => o.id === id) || {}).alarme;
 
-  /* ---------- segurança antes de começar (oxímetro opcional) ---------- */
+  /* ---------- segurança antes de começar (manual da DGS, Tabelas 4 e 5) ---------- */
+  /* Sinais de alarme: todos «não treinar»; «urgente» = referenciar com urgência. Cefaleias: ajustar e vigiar. */
+  const SINAIS = [
+    { id: "peito", nome: "Dor ou aperto no peito", urgente: true },
+    { id: "palp", nome: "Palpitações (coração aos saltos)", urgente: true },
+    { id: "ar", nome: "Falta de ar excessiva", urgente: true },
+    { id: "febre", nome: "Febre", urgente: true },
+    { id: "tont", nome: "Tonturas" },
+    { id: "pieira", nome: "Pieira (gatinhos) excessiva" },
+    { id: "caibras", nome: "Cãibras nas pernas ou pés" },
+    { id: "nauseas", nome: "Vómitos, náuseas ou diarreia" },
+    { id: "dorint", nome: "Dor muscular ou articular intensa" },
+    { id: "cabeca", nome: "Dor de cabeça", leve: true },
+  ];
   /* Devolve { nivel: "ok" | "cuidado" | "parar", msgs: [...] } */
-  function verificaAntes({ spo2, fc, sintomas }) {
+  function verificaAntes({ spo2, fc, sis, dia, sintomas }) {
     const msgs = [];
     let nivel = "ok";
     const sobe = n => { if (n === "parar" || (n === "cuidado" && nivel === "ok")) nivel = n; };
-    if (Array.isArray(sintomas) && sintomas.length) {
-      sobe("parar");
-      msgs.push("Hoje não faça exercício. Se não melhorar, ligue SNS 24 (808 24 24 24) ou para o seu fisioterapeuta.");
+    const tem = v => v != null && v !== "";
+    const sint = (Array.isArray(sintomas) ? sintomas : []).map(id => SINAIS.find(x => x.id === id)).filter(Boolean);
+    const graves = sint.filter(x => !x.leve);
+    if (graves.some(x => x.urgente)) { sobe("parar"); msgs.push(`${graves.filter(x => x.urgente).map(x => x.nome).join(", ")}: não treine. Contacte já o seu médico ou ligue SNS 24 (808 24 24 24). Em emergência, 112.`); }
+    if (graves.some(x => !x.urgente)) { sobe("parar"); msgs.push(`${graves.filter(x => !x.urgente).map(x => x.nome).join(", ")}: hoje não treine e avise o seu fisioterapeuta.`); }
+    if (sint.some(x => x.leve)) { sobe("cuidado"); msgs.push("Dor de cabeça: faça uma sessão mais leve e esteja atento a como se sente."); }
+    if (tem(spo2)) {
+      const v = Number(spo2);
+      if (v < 88) { sobe("parar"); msgs.push("Oxigénio abaixo de 88%: não faça exercício. Sente-se e descanse. Se não melhorar, ligue 112."); }
+      else if (v <= 94) { sobe("cuidado"); msgs.push("Oxigénio entre 88% e 94%: faça só o que tolerar e volte a medir durante a sessão. Pare se descer abaixo de 88%."); }
     }
-    if (spo2 != null && spo2 !== "") {
-      const s = Number(spo2);
-      if (s < 88) { sobe("parar"); msgs.push("Oxigénio abaixo de 88%: não comece. Sente-se e descanse. Se não melhorar, ligue 112."); }
-      else if (s <= 94) { sobe("cuidado"); msgs.push("Oxigénio entre 88% e 94%: faça só o que tolerar e volte a medir durante a sessão."); }
+    if (tem(fc)) {
+      const v = Number(fc);
+      if (v > 125) { sobe("parar"); msgs.push("Pulsação em repouso acima de 125: não comece sem autorização do médico."); }
+      else if (v >= 100) { sobe("cuidado"); msgs.push("Pulsação em repouso entre 100 e 125: vá com calma e esteja atento a como se sente."); }
+      else if (v < 50) { sobe("cuidado"); msgs.push("Pulsação abaixo de 50: esteja atento a tonturas ou cansaço. Se toma beta-bloqueadores, confirme com o médico."); }
     }
-    if (fc != null && fc !== "" && Number(fc) > 125) {
-      sobe("parar");
-      msgs.push("Pulsação em repouso acima de 125: não comece hoje e fale com o seu fisioterapeuta.");
+    if (tem(sis) || tem(dia)) {
+      const a = tem(sis) ? Number(sis) : null, b = tem(dia) ? Number(dia) : null;
+      if ((a != null && a > 180) || (b != null && b > 110)) { sobe("parar"); msgs.push("Tensão arterial muito alta (acima de 180/110): não comece sem autorização do médico."); }
+      else if ((a != null && a >= 160) || (b != null && b >= 90)) { sobe("cuidado"); msgs.push("Tensão arterial alta: volte a medir durante a sessão e esteja atento aos sintomas."); }
+      else if ((a != null && a <= 90) || (b != null && b <= 60)) { sobe("cuidado"); msgs.push("Tensão arterial baixa: levante-se devagar e pare se sentir tonturas."); }
     }
     return { nivel, msgs };
   }
@@ -303,7 +327,7 @@
     SEMANAS, SESSOES_CASA, SEMANA_INICIO_CASA, NIVEIS, DIAS_NOMES, BORG, OCORRENCIAS,
     somaDias, diasEntre, diaSemana, semanaDoPrograma, mesDoPrograma,
     codifica, descodifica, validaPlano, sessoesPrevistasAte, eDiaDeSessao, planoGuiao, META_SEMANA, semanaGuiao, feitasNaSemana,
-    zonaBorg, nomeOcorrencia, eAlarme, verificaAntes, alertasDoRegisto, alertasFisio, sugereProgressao, adesao,
+    zonaBorg, nomeOcorrencia, eAlarme, verificaAntes, SINAIS, alertasDoRegisto, alertasFisio, sugereProgressao, adesao,
     compactaRegistos, expandeRegistos, semanaVista, juntaRegistos, leLinkColado, textoRegisto, csv, criaIcs,
   };
 });

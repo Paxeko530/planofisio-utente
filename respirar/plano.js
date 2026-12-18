@@ -8,67 +8,79 @@
   "use strict";
 
   /* Cada exercício: bloco, ícone, figura (de figuras-dados.js, ou "respirar"), e a dose para os níveis 1, 2 e 3. */
+  /* Os 8 blocos e as doses dos níveis 1, 2 e 3 são os da tabela do Apêndice C, à letra («Igual» = como no nível anterior).
+     «como» explica o exercício em linguagem simples; «dica» junta as precauções do manual da DGS (Tabelas 2 a 5). */
   const EXERCICIOS = [
-    { id: "aquecer", bloco: "Aquecimento", icone: "🔥", figura: "peso", min: 10,
-      nome: "Aquecer",
+    { id: "aquecer", bloco: "Aquecimento (10 min)", icone: "🔥", figura: "peso",
+      nome: "Aquecimento",
       niveis: [
-        "Marcha no lugar, rodar os ombros e os tornozelos, a respirar com os lábios semicerrados. 10 minutos.",
-        "Marcha no lugar a levantar os joelhos, rodar os ombros e os tornozelos. 10 minutos.",
-        "Como no nível 2, com marcha rápida no corredor ou na rua. 10 minutos.",
-      ] },
-    { id: "marcha", bloco: "Marcha", icone: "🚶", figura: "tandem", min: 20,
-      nome: "Caminhar",
-      niveis: [
-        "3 a 4 blocos de 5 minutos, com 1 a 2 minutos de pausa entre eles. Percurso verde.",
-        "2 blocos de 10 a 15 minutos. Percurso verde ou amarelo.",
-        "20 a 30 minutos seguidos. Percurso amarelo ou vermelho.",
+        "Marcha no lugar, rotações dos ombros e tornozelos, respiração com lábios semicerrados.",
+        "Igual, com elevação dos joelhos: marcha no lugar a levantar os joelhos, rotações dos ombros e tornozelos, respiração com lábios semicerrados.",
+        "Igual, com marcha rápida no corredor ou na rua, rotações dos ombros e tornozelos, respiração com lábios semicerrados.",
       ],
-      dica: "Deve conseguir falar, mas não cantar (falta de ar 4 a 6). Se estiver abaixo de 3, ande um pouco mais depressa." },
+      como: "10 minutos, devagar. A falta de ar deve ficar baixa (3 ou menos).",
+      dica: "Tenha uma cadeira por perto, água e o broncodilatador de alívio." },
+    { id: "marcha", bloco: "Marcha", icone: "🚶", figura: "tandem",
+      nome: "Marcha",
+      niveis: [
+        "3–4 blocos de 5 min com 1–2 min de pausa; percurso verde.",
+        "2 blocos de 10–15 min; percurso verde ou amarelo.",
+        "20–30 min contínuos; percurso amarelo ou vermelho.",
+      ],
+      como: "Caminhe em casa, no corredor ou nos percursos da sua terra.",
+      dica: "A falta de ar deve ficar entre 4 e 6: consegue falar, mas não cantar. Abaixo de 3, ande um pouco mais depressa. Se usa oxigénio, use o débito que o médico receitou." },
     { id: "sentar", bloco: "Força", icone: "🪑", figura: "sentar",
       nome: "Sentar e levantar da cadeira",
-      niveis: ["2 séries de 8, com apoio das mãos.", "3 séries de 10, sem apoio das mãos.", "3 séries de 12, com peso nas mãos."],
-      dica: "Expire (sopre) ao levantar. Não prenda a respiração." },
+      niveis: ["2 séries × 8, com apoio das mãos.", "3 séries × 10, sem apoio.", "3 séries × 12, com peso nas mãos (garrafas de água)."],
+      como: "Cadeira firme, sem braços e sem rodas, encostada à parede. Levante-se e sente-se devagar.",
+      dica: "Sopre ao levantar. Nunca prenda a respiração (sem manobra de Valsalva). Descanse 1 a 2 minutos entre séries." },
     { id: "degrau", bloco: "Força", icone: "🪜", figura: "degrau",
-      nome: "Subir o degrau",
-      niveis: ["2 séries de 8 com cada perna, com a mão no corrimão.", "3 séries de 10 com cada perna.", "3 séries de 12 com cada perna, num degrau mais alto."] },
-    { id: "remada", bloco: "Força", icone: "💪", figura: "saco",
-      nome: "Braços: remada",
-      niveis: ["2 séries de 8, banda leve ou garrafa de 0,5 L.", "3 séries de 10, banda média ou garrafa de 1 L.", "3 séries de 12, banda forte ou garrafa de 1,5 L."],
-      dica: "Puxe o cotovelo para trás a soprar. Costas direitas." },
-    { id: "lateral", bloco: "Força", icone: "🙆", figura: "bracos",
-      nome: "Braços: elevação lateral e cotovelo",
-      niveis: ["2 séries de 8, banda leve ou garrafa de 0,5 L.", "3 séries de 10, banda média ou garrafa de 1 L.", "3 séries de 12, banda forte ou garrafa de 1,5 L."],
-      dica: "Levante os braços até à altura dos ombros e dobre os cotovelos. Sem prender a respiração." },
+      nome: "Subir degrau",
+      niveis: ["2 séries × 8 cada perna, com corrimão.", "3 séries × 10 cada perna.", "3 séries × 12 cada perna, degrau mais alto."],
+      como: "De frente para o degrau, suba com uma perna e depois com a outra; desça pela mesma ordem.",
+      dica: "Use sempre o corrimão ou a parede para se equilibrar. Sopre ao subir." },
+    { id: "bracos", bloco: "Força", icone: "💪", figura: "saco",
+      nome: "Braços com banda elástica ou garrafas de água",
+      niveis: ["2 séries × 8, banda leve ou garrafa de 0,5 L.", "3 séries × 10, banda média ou 1 L.", "3 séries × 12, banda forte ou 1,5 L."],
+      como: "Três movimentos: remada (puxar os cotovelos para trás), elevação lateral (levantar os braços para os lados até aos ombros) e flexão do cotovelo (dobrar os cotovelos).",
+      dica: "Sopre no momento da força e não prenda a respiração. Costas direitas." },
     { id: "equilibrio", bloco: "Equilíbrio", icone: "⚖️", figura: "unipodal",
       nome: "Equilíbrio",
       niveis: [
-        "Apoio num pé, com as mãos na cadeira: 3 vezes 10 segundos em cada pé.",
-        "Apoio num pé sem as mãos, 3 vezes 20 segundos; marcha em linha (calcanhar-ponta).",
-        "Olhos fechados, com apoio perto; marcha em linha para trás.",
+        "Apoio num pé com as mãos na cadeira, 3 × 10 s.",
+        "Sem mãos, 3 × 20 s; marcha em linha.",
+        "Olhos fechados com apoio próximo; marcha em linha para trás.",
       ],
-      dica: "Tenha sempre uma cadeira ou a bancada ao lado." },
-    { id: "respirar", bloco: "Respiração", icone: "🌬️", figura: "respirar", min: 8,
-      nome: "Exercícios respiratórios",
+      como: "Apoio num pé: fique só num pé, depois no outro. Marcha em linha: ande pondo o calcanhar encostado à ponta do outro pé.",
+      dica: "Tenha sempre a cadeira ou a bancada ao lado. A dificuldade aumenta tirando o apoio, nunca correndo riscos." },
+    { id: "respirar", bloco: "Respiração (5–10 min)", icone: "🌬️", figura: "respirar",
+      nome: "Respiração",
       niveis: [
-        "Respiração diafragmática, deitado ou sentado, e lábios semicerrados. 5 a 10 minutos.",
-        "Igual, sentado e de pé; expansão do peito. 5 a 10 minutos.",
-        "Lábios semicerrados ao caminhar e ao subir escadas. 5 a 10 minutos.",
+        "Respiração diafragmática deitado ou sentado; lábios semicerrados.",
+        "Igual, sentado e de pé (respiração diafragmática e lábios semicerrados); expansão torácica.",
+        "Coordenar lábios semicerrados com a marcha e as escadas.",
       ],
-      dica: "Inspire pelo nariz em 2 tempos. Sopre devagar pelos lábios semicerrados em 4 tempos." },
-    { id: "alongar", bloco: "Alongamentos", icone: "🧘", figura: "peito", min: 10,
-      nome: "Alongar e relaxar",
+      como: "Lábios semicerrados: inspire pelo nariz em 2 tempos e sopre devagar, com os lábios quase fechados, em 4 tempos. Diafragmática: mão na barriga, deixe a barriga subir ao inspirar.",
+      dica: "Expansão torácica: mãos nas costelas, encha o peito devagar contra as mãos." },
+    { id: "alongar", bloco: "Alongamentos e relaxamento (10 min)", icone: "🧘", figura: "peito",
+      nome: "Alongamentos e relaxamento",
       niveis: [
-        "Peito, ombros, coxas e gémeos: 20 a 30 segundos cada, 2 a 4 vezes.",
-        "Peito, ombros, coxas e gémeos: 20 a 30 segundos cada, 2 a 4 vezes.",
-        "Peito, ombros, coxas e gémeos: 20 a 30 segundos cada, 2 a 4 vezes.",
+        "Peito, ombros, coxas e gémeos, 20–30 s cada.",
+        "Igual: peito, ombros, coxas e gémeos, 20–30 s cada.",
+        "Igual: peito, ombros, coxas e gémeos, 20–30 s cada.",
       ],
-      dica: "Deve sentir tensão confortável, nunca dor." },
+      como: "Estique devagar até sentir uma tensão confortável e mantenha. No fim, sente-se e relaxe a respirar devagar.",
+      dica: "Nunca deve doer. Não dê balanços." },
   ];
 
   /* Cronómetro da sessão guiada: lista de etapas [texto, segundos] para cada nível. */
   const rep = (n, ...etapas) => Array.from({ length: n }, () => etapas).flat();
   const TEMPOS = {
-    aquecer: [[["Aquecer", 600]], [["Aquecer", 600]], [["Aquecer", 600]]],
+    aquecer: [
+      [["Marcha no lugar", 240], ["Rodar os ombros", 120], ["Rodar os tornozelos", 120], ["Respirar com lábios semicerrados", 120]],
+      [["Marcha no lugar a levantar os joelhos", 240], ["Rodar os ombros", 120], ["Rodar os tornozelos", 120], ["Respirar com lábios semicerrados", 120]],
+      [["Marcha rápida no corredor ou na rua", 300], ["Rodar os ombros", 90], ["Rodar os tornozelos", 90], ["Respirar com lábios semicerrados", 120]],
+    ],
     marcha: [
       rep(4, ["Caminhe", 300], ["Pausa", 90]).slice(0, -1),
       rep(2, ["Caminhe", 720], ["Pausa", 120]).slice(0, -1),
@@ -76,15 +88,11 @@
     ],
     equilibrio: [
       rep(3, ["Pé direito", 10], ["Descanse", 15], ["Pé esquerdo", 10], ["Descanse", 15]).slice(0, -1),
-      rep(3, ["Pé direito", 20], ["Descanse", 15], ["Pé esquerdo", 20], ["Descanse", 15]).slice(0, -1),
-      rep(3, ["Pé direito", 20], ["Descanse", 15], ["Pé esquerdo", 20], ["Descanse", 15]).slice(0, -1),
+      rep(3, ["Pé direito, sem mãos", 20], ["Descanse", 15], ["Pé esquerdo, sem mãos", 20], ["Descanse", 15]).concat([["Marcha em linha", 60]]),
+      [["Olhos fechados, com a cadeira ao lado", 20], ["Descanse", 15], ["Olhos fechados, com a cadeira ao lado", 20], ["Descanse", 15], ["Olhos fechados, com a cadeira ao lado", 20], ["Descanse", 15], ["Marcha em linha para trás", 60]],
     ],
-    respirar: [[["Respire", 420]], [["Respire", 420]], [["Respire", 420]]],
-    alongar: [
-      rep(2, ["Peito e ombros", 30], ["Coxa da frente", 30], ["Parte de trás da coxa", 30], ["Gémeos", 30]),
-      rep(2, ["Peito e ombros", 30], ["Coxa da frente", 30], ["Parte de trás da coxa", 30], ["Gémeos", 30]),
-      rep(2, ["Peito e ombros", 30], ["Coxa da frente", 30], ["Parte de trás da coxa", 30], ["Gémeos", 30]),
-    ],
+    respirar: [[["Respiração diafragmática", 240], ["Lábios semicerrados", 240]], [["Sentado: diafragmática e lábios semicerrados", 180], ["De pé: diafragmática e lábios semicerrados", 180], ["Expansão torácica", 120]], [["Lábios semicerrados a caminhar", 240], ["Lábios semicerrados nas escadas", 180]]],
+    alongar: [0, 1, 2].map(() => rep(2, ["Peito", 30], ["Ombros", 30], ["Coxa direita", 30], ["Coxa esquerda", 30], ["Gémeo direito", 30], ["Gémeo esquerdo", 30]).concat([["Relaxe sentado, a respirar devagar", 180]])),
   };
   const temposDe = (id, nv) => (TEMPOS[id] ? TEMPOS[id][nv - 1] : null);
 
@@ -93,15 +101,20 @@
     return EXERCICIOS.filter(e => !(plano.fora || []).includes(e.id)).map(e => ({ ...e, dose: e.niveis[plano.nv - 1], tempos: temposDe(e.id, plano.nv) }));
   }
 
+  /* Apêndice C («Quando parar e pedir ajuda») e sinais de alarme do manual da DGS (Tabela 4). */
   const QUANDO_PARAR = [
     "Dor ou aperto no peito",
     "Palpitações (coração aos saltos)",
     "Tonturas",
     "Cãibras",
-    "Pieira ou falta de ar muito maior do que o habitual (7 ou mais) que não passa com repouso",
+    "Pieira (gatinhos) ou falta de ar muito maior do que o habitual (7 ou mais) que não passa com repouso",
     "Lábios azulados",
     "Oxigénio (SpO₂) abaixo de 88%",
+    "Dor muscular ou articular intensa",
+    "Náuseas, vómitos ou diarreia",
   ];
+  /* Manual da DGS (4.2): sintomas leves que podem surgir e devem passar com alguns minutos de repouso. */
+  const NORMAL = "Um pouco de falta de ar, suor, cansaço, formigueiro nas pernas ou uma ligeira dor muscular podem surgir durante o exercício. É normal se passar após alguns minutos de repouso.";
 
-  return { EXERCICIOS, exerciciosDoPlano, QUANDO_PARAR, TEMPOS };
+  return { EXERCICIOS, exerciciosDoPlano, QUANDO_PARAR, NORMAL, TEMPOS };
 });
