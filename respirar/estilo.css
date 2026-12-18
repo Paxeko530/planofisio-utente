@@ -176,3 +176,7 @@ details.ex summary .icone{font-size:1.6em}
   .papel-fig svg{height:90px} .papel-diario{break-before:page} .papel-diario table{font-size:9pt}
   .card.vermelho{background:#fff;color:#000;border:2px solid #000}
 }
+
+.dica-dia{background:linear-gradient(135deg,#fff,var(--azul-s))}
+.dica-dia .bloco{margin:0;font-size:.72em;text-transform:uppercase;letter-spacing:.06em;color:var(--azul);font-weight:700}
+.tile-alerta{background:var(--vermelho-s);border-color:#E9A79F} .tile-alerta b{color:var(--vermelho)}

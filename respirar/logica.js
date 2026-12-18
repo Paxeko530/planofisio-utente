@@ -19,6 +19,7 @@
   const somaDias = (s, n) => deDia(paraDia(s) + n * DIA);
   const diasEntre = (a, b) => Math.round((paraDia(b) - paraDia(a)) / DIA);
   const diaSemana = s => new Date(paraDia(s)).getUTCDay();   // 0 = domingo
+  const dataPT = s => s.split("-").reverse().join("/");
 
   /* Semana do programa (1..12) para uma data, contando a partir do início do programa. */
   function semanaDoPrograma(inicio, data) {
@@ -150,9 +151,9 @@
     const altas = feitas.filter(r => r.data >= desde && (Number(r.ba) > 6 || Number(r.bp) > 6));
     if (altas.length >= 2) out.push({ tipo: "borg", grave: true, txt: `Borg acima de 6 em ${altas.length} sessões nos últimos 14 dias`, datas: altas.map(r => r.data) });
     for (const r of registos) {
-      if (r.spo2 != null && r.spo2 !== "" && Number(r.spo2) < 88) out.push({ tipo: "spo2", grave: true, txt: `SpO₂ ${r.spo2}% a ${r.data}`, datas: [r.data] });
+      if (r.spo2 != null && r.spo2 !== "" && Number(r.spo2) < 88) out.push({ tipo: "spo2", grave: true, txt: `SpO₂ ${r.spo2}% a ${dataPT(r.data)}`, datas: [r.data] });
       const alarmes = (r.oc || []).filter(eAlarme);
-      if (alarmes.length) out.push({ tipo: "ocorrencia", grave: true, txt: `${alarmes.map(nomeOcorrencia).join(", ")} a ${r.data}`, datas: [r.data] });
+      if (alarmes.length) out.push({ tipo: "ocorrencia", grave: true, txt: `${alarmes.map(nomeOcorrencia).join(", ")} a ${dataPT(r.data)}`, datas: [r.data] });
     }
     // Ausência de registo: semanas já terminadas com menos sessões em casa registadas do que as previstas.
     const semAtual = semanaDoPrograma(plano.ini, hojeS);
@@ -218,8 +219,8 @@
 
   /* Texto legível do registo, para a mensagem enviada ao fisioterapeuta. */
   function textoRegisto(r) {
-    if (!r.feita) return `${r.data}: sessão ${r.tipo === "caminhada" ? "de caminhada " : ""}não feita${r.mot ? " (" + r.mot + ")" : ""}`;
-    const partes = [`${r.data}: ${r.tipo === "caminhada" ? "caminhada" : "sessão em casa"}`];
+    if (!r.feita) return `${dataPT(r.data)}: sessão ${r.tipo === "caminhada" ? "de caminhada " : ""}não feita${r.mot ? " (" + r.mot + ")" : ""}`;
+    const partes = [`${dataPT(r.data)}: ${r.tipo === "caminhada" ? "caminhada" : "sessão em casa"}`];
     if (r.min) partes.push(`${r.min} min`);
     if (r.per) partes.push(`percurso ${r.per}`);
     if (r.ba != null) partes.push(`falta de ar ${r.ba}/10`);

@@ -1,5 +1,5 @@
 /* Guarda a aplicação no telemóvel para funcionar sem rede. Muda VERSAO quando publicar ficheiros novos. */
-const VERSAO = "respirar-v2";
+const VERSAO = "respirar-v3";
 const FICHEIROS = ["./", "index.html", "instalar.html", "estilo.css", "logica.js", "plano.js", "app.js", "figura.js", "figuras-dados.js", "qrcode.js", "jsqr.js",
   "manifest.webmanifest", "icones/icone.svg", "icones/icone-192.png", "icones/icone-512.png", "icones/apple-touch-icon.png"];
 

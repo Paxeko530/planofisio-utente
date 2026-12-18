@@ -139,6 +139,7 @@
   function enviaAoFisio(motivo) {
     const a = atual(); if (!a) return;
     const texto = mensagemRegistos(a, motivo);
+    const u = ut(); if (u.planos[a.cod]) { u.planos[a.cod].enviados = a.registos.length; grava(K_UT, u); }
     if (a.plano.tel) { window.open("https://wa.me/" + a.plano.tel + "?text=" + encodeURIComponent(texto), "_blank", "noopener"); return; }
     if (navigator.share) { navigator.share({ text: texto }).catch(() => {}); return; }
     mostraCopia(texto);
@@ -229,14 +230,36 @@
         h("div", { class: "barra-prog", role: "img", "aria-label": `${ad.feitas} de ${L.SESSOES_CASA} sessões` }, h("i", { style: `width:${Math.min(100, ad.feitas / L.SESSOES_CASA * 100)}%` })),
         sem >= L.SEMANA_INICIO_CASA && !fim ? faixaSemana(a) : null,
         h("p", { class: "muted" }, "Dias das sessões: " + listaPT(pl.d.map(i => L.DIAS_NOMES[i])) + "."),
-        a.registos.length ? h("div", { class: "linha" }, h("button", { class: "btn", onclick: () => enviaAoFisio() }, "📤 Enviar registos ao fisioterapeuta")) : null),
+        a.registos.length > (a.enviados || 0) ? h("div", { class: "card amarelo", style: "margin:12px 0 0" },
+          h("p", null, h("b", null, `${a.registos.length - (a.enviados || 0)} registo(s) por enviar ao fisioterapeuta.`)),
+          h("div", { class: "linha" }, h("button", { class: "btn prim", onclick: () => { enviaAoFisio(); setTimeout(desenha, 500); } }, "📤 Enviar agora")))
+          : a.registos.length ? h("p", { class: "muted" }, "✓ Registos enviados ao fisioterapeuta.") : null),
       pl.nota ? h("div", { class: "card amarelo" }, h("b", null, "Nota do fisioterapeuta: "), pl.nota) : null,
+      cartaoDica(d),
       pl.o2 ? h("div", { class: "card amarelo" }, h("b", null, "Oxigénio: "), pl.o2) : null,
       h("h2", { style: "margin:18px 0 4px" }, "Os seus exercícios"),
       h("p", { class: "muted", style: "margin:0 0 10px" }, "Toque num exercício para ver como se faz."),
       exs.map(cartaoExercicio),
       cartaoQuandoParar(),
       avisoClinico());
+  }
+
+  /* Dica do dia (recomendações do projeto e do manual da DGS), muda todos os dias. */
+  const DICAS = [
+    "Sentado muito tempo? A cada 20 a 30 minutos, levante-se e mexa-se 3 a 5 minutos.",
+    "Nas atividades do dia a dia, sopre pelos lábios semicerrados quando fizer esforço: subir escadas, carregar sacos, vestir.",
+    "Com frio ou chuva, faça o plano em casa. O ar frio pode aumentar a falta de ar.",
+    "Beba água antes e depois do exercício.",
+    "Tenha sempre o broncodilatador de alívio por perto quando faz exercício ou caminha.",
+    "Caminhar com alguém da família ou num grupo ajuda a manter o hábito.",
+    "A meta é andar mais um pouco cada semana: 600 a 1100 passos por dia a mais do que no início já é uma grande conquista.",
+    "Não prenda a respiração ao fazer força. Sopre no momento do esforço.",
+    "Um pouco de falta de ar durante o exercício é normal e seguro (4 a 6 em 10). Pare se chegar a 7.",
+    "Se tiver uma crise, febre ou mais expetoração, não faça exercício e avise o seu fisioterapeuta.",
+  ];
+  function cartaoDica(d) {
+    const t = DICAS[Math.floor(Date.parse(d + "T00:00:00Z") / 86400000) % DICAS.length];
+    return h("div", { class: "card dica-dia" }, h("p", { class: "bloco" }, "💡 Dica do dia"), h("p", null, t), h("div", { class: "linha" }, botaoOuvir(t, "Ouvir a dica")));
   }
 
   /* Lista curta: toque num exercício para ver a figura e ouvir (a figura só é criada quando abre). */
@@ -558,7 +581,7 @@
     const guardar = () => {
       erro.textContent = "";
       if (r.feita == null) { erro.textContent = "Diga se fez a sessão."; return; }
-      const reg = { id: novoId(), data: hoje(), tipo: r.tipo, feita: r.feita, oc: [...ocSel], nota: nota.value.trim() };
+      const reg = { id: novoId(), data: r.data || hoje(), tipo: r.tipo, feita: r.feita, oc: [...ocSel], nota: nota.value.trim() };
       if (r.feita) {
         if (r.ba == null || r.bp == null) { erro.textContent = "Escolha a falta de ar e o cansaço das pernas (0 a 10)."; return; }
         const s = spo2.value.trim(), f = fc.value.trim();
@@ -580,6 +603,8 @@
       h("div", { class: "card" },
         h("p", { class: "rotulo" }, "O que quer registar?"),
         grupo([["casa", "🏠 Sessão em casa"], ["caminhada", "🚶 Caminhada"]], r.tipo, v => { r.tipo = v; rascunho = { ...r, ba: r.ba, bp: r.bp }; desenhaRegisto(); }),
+        h("p", { class: "rotulo" }, "Quando?"),
+        grupo([[hoje(), "Hoje"], [L.somaDias(hoje(), -1), "Ontem"], [L.somaDias(hoje(), -2), "Anteontem"]], r.data || hoje(), v => { r.data = v; }),
         h("p", { class: "rotulo" }, "Fez a sessão?"),
         grupo([[true, "✅ Sim"], [false, "❌ Não"]], r.feita, v => { r.feita = v; mostra(); })),
       zonaFeita, zonaNao,
@@ -717,24 +742,56 @@
     return base() + "#p=" + L.codifica(c);
   }
 
+  /* Utentes de exemplo, para experimentar o painel sem dados reais. */
+  function carregaExemplos() {
+    const d = hoje(), f = fi();
+    const dSem = n => L.somaDias(d, n);
+    const mk = (c, n, nv, diasAtras, dias, regs) => {
+      const plano = L.validaPlano({ c, n, nv, ini: dSem(-diasAtras), d: dias, cam: true, ox: true, nf: f.fisio.nome || "Fisioterapeuta", nota: "Utente de exemplo." });
+      f.utentes[c] = { plano, registos: L.juntaRegistos([], regs.map((r, i) => ({ id: c + i, tipo: "casa", feita: true, ...r }))), exemplo: true };
+    };
+    mk("EX-01", "Maria", 1, 40, [1, 4], [
+      { data: dSem(-24), min: 40, ba: 5, bp: 4, spo2: 93 }, { data: dSem(-21), min: 42, ba: 5, bp: 5, spo2: 92 },
+      { data: dSem(-17), min: 45, ba: 7, bp: 6, spo2: 90, oc: ["ar"], nota: "Muita falta de ar a subir o degrau." },
+      { data: dSem(-14), feita: false, mot: "Muita falta de ar" }, { data: dSem(-10), min: 35, ba: 8, bp: 6, spo2: 87, oc: ["tont"] }]);
+    mk("EX-02", "António", 2, 55, [2, 5], Array.from({ length: 10 }, (_, i) => ({ data: dSem(-41 + i * 4), min: 45 + i, ba: Math.max(2, 6 - Math.floor(i / 2)), bp: Math.max(2, 5 - Math.floor(i / 3)), spo2: 94 + (i % 3) }))
+      .concat([{ data: dSem(-6), tipo: "caminhada", min: 25, ba: 4, bp: 3, per: "amarelo" }]));
+    mk("EX-03", "Rosa", 1, 30, [1, 3], [{ data: dSem(-16), min: 30, ba: 4, bp: 5, oc: ["musc"] }]);
+    grava(K_FI, f); toast("3 utentes de exemplo carregados."); desenha();
+  }
+
   function ecraFisio() {
     const f = fi(), d = hoje();
-    const lista = Object.entries(f.utentes).sort((x, y) => x[0] < y[0] ? -1 : 1);
+    const info = Object.entries(f.utentes).map(([cod, u]) => {
+      const al = u.plano ? L.alertasFisio(u.plano, u.registos, d) : [];
+      const ult = u.registos.length ? u.registos[u.registos.length - 1].data : null;
+      return { cod, u, al, graves: al.filter(x => x.grave).length, ult };
+    }).sort((x, y) => (y.graves - x.graves) || (x.cod < y.cod ? -1 : 1));
+    const comAlerta = info.filter(x => x.graves).length;
     poeAbas(ABAS_FI, "fisio");
     poe(topo("Painel do fisioterapeuta", "Utentes em programa domiciliário de 12 semanas"),
-      lista.length ? h("div", { class: "card" }, h("ul", { class: "lista" }, lista.map(([cod, u]) => {
-        const al = u.plano ? L.alertasFisio(u.plano, u.registos, d) : [];
+      info.length ? h("div", { class: "tiles" },
+        h("div", { class: "tile" }, h("b", null, String(info.length)), h("span", null, "Utentes")),
+        h("div", { class: "tile" + (comAlerta ? " tile-alerta" : "") }, h("b", null, String(comAlerta)), h("span", null, "Com alertas para contactar"))) : null,
+      info.length ? h("div", { class: "card" }, h("ul", { class: "lista" }, info.map(({ cod, u, al, graves, ult }) => {
         const ad = u.plano ? L.adesao(u.plano, u.registos, d) : null;
         const sem = u.plano ? L.semanaDoPrograma(u.plano.ini, d) : 0;
         return h("li", null, h("a", { class: "item", href: "#fisio/u/" + encodeURIComponent(cod) },
-          h("div", null, h("b", null, cod), u.plano && u.plano.n ? " · " + u.plano.n : "", h("br"),
-            h("span", { class: "muted" }, u.plano ? `Semana ${Math.min(sem, 12)} · Nível ${u.plano.nv} · ${ad.feitas}/${ad.previstas} sessões` : "Sem plano"), h("br"),
-            al.filter(x => x.grave).length ? h("span", { class: "etq verm" }, `⚠️ ${al.filter(x => x.grave).length} alerta(s)`) : null,
+          h("div", null, h("b", null, cod), u.plano && u.plano.n ? " · " + u.plano.n : "", u.exemplo ? h("span", { class: "etq" }, "exemplo") : null, h("br"),
+            h("span", { class: "muted" }, u.plano ? `Semana ${Math.max(0, Math.min(sem, 12))} · Nível ${u.plano.nv} · ${ad.feitas}/${ad.previstas} sessões` : "Sem plano"), h("br"),
+            h("span", { class: "muted pequeno" }, ult ? `Último registo: ${L.diasEntre(ult, d) === 0 ? "hoje" : "há " + L.diasEntre(ult, d) + " dia(s)"}` : "Ainda sem registos recebidos"), h("br"),
+            graves ? h("span", { class: "etq verm" }, `⚠️ ${graves} alerta(s)`) : null,
             al.some(x => x.tipo === "falta") ? h("span", { class: "etq amar" }, "Registos em falta") : null,
             u.plano && L.sugereProgressao(u.plano, u.registos) ? h("span", { class: "etq verd" }, "Pode progredir") : null),
           h("span", { "aria-hidden": "true" }, "›")));
-      }))) : h("div", { class: "card azul" }, h("p", null, "Ainda não há utentes. Crie o primeiro plano.")),
+      }))) : h("div", { class: "card azul" },
+        h("h2", null, "Como começar"),
+        h("ol", null, h("li", null, "Toque em «Novo plano». O código do utente é inventado por si (ex.: PAN-01); não há nenhum código para saber."),
+          h("li", null, "Mostre o QR ao utente, ou envie o link por WhatsApp."),
+          h("li", null, "O utente regista as sessões e envia-lhe os registos; toque no link que recebe para os ver aqui.")),
+        h("div", { class: "linha" }, h("button", { class: "btn", onclick: carregaExemplos }, "Ver o painel com 3 utentes de exemplo"))),
       h("div", { class: "linha" }, h("a", { class: "btn prim grande", href: "#fisio/novo" }, "➕ Novo plano")),
+      info.some(x => x.u.exemplo) ? h("div", { class: "linha" }, h("button", { class: "btn sec", onclick: () => { const f2 = fi(); for (const c in f2.utentes) if (f2.utentes[c].exemplo) delete f2.utentes[c]; grava(K_FI, f2); desenha(); } }, "Retirar os utentes de exemplo")) : null,
       h("div", { class: "card" }, h("p", { class: "muted" }, "Os dados ficam só neste dispositivo. Use um telemóvel ou computador com bloqueio de ecrã. Para o programa real, os registos devem ficar no servidor da ULS, com o consentimento do utente.")),
       h("div", { class: "rodape" }, h("a", { href: atual() ? "#hoje" : "#inicio" }, "← Sair do painel"), " · ", h("a", { href: "instalar.html" }, "Instalar / QR da aplicação")),
       avisoClinico());
@@ -743,7 +800,8 @@
   function ecraEditar(cod) {
     const f = fi();
     const ex = cod ? f.utentes[cod] : null;
-    const pl = (ex && ex.plano) || { c: cod || "", n: "", nv: 1, ini: hoje(), d: [2, 5], cam: true, ox: false, o2: "", fora: [], nota: "", nf: f.fisio.nome, tel: f.fisio.tel };
+    const proximo = () => { let n = 1; while (f.utentes["PAN-" + String(n).padStart(2, "0")]) n++; return "PAN-" + String(n).padStart(2, "0"); };
+    const pl = (ex && ex.plano) || { c: cod || proximo(), n: "", nv: 1, ini: hoje(), d: [2, 5], cam: true, ox: false, o2: "", fora: [], nota: "", nf: f.fisio.nome, tel: f.fisio.tel };
     const erro = h("p", { class: "erro", role: "alert" });
     const campo = (id, rot, attrs, ajuda) => [h("label", { for: id }, rot), h("input", { id, ...attrs }), ajuda ? h("p", { class: "muted pequeno" }, ajuda) : null];
     const nv = h("div", { class: "escolhas", role: "radiogroup", "aria-label": "Nível" });
@@ -778,7 +836,7 @@
     poeAbas(ABAS_FI, cod ? "fisio" : "fisio/novo");
     poe(topo(ex && ex.plano ? "Ajustar o plano" : "Novo plano", ex && ex.plano ? `${cod} · o utente recebe um link novo` : "Plano de exercícios em casa (Apêndice C)"),
       h("div", { class: "card" },
-        campo("f-cod", "Código do utente (pseudónimo)", { value: pl.c, autocomplete: "off", placeholder: "ex.: PAN-012" }, "Não use o nome completo nem o número de utente."),
+        campo("f-cod", "Código do utente", { value: pl.c, autocomplete: "off", placeholder: "ex.: PAN-01" }, "Já vem preenchido; pode mudá-lo. É inventado por si para identificar o utente sem usar o nome completo nem o número de utente."),
         campo("f-nome", "Primeiro nome (opcional)", { value: pl.n, autocomplete: "off" }, "Aparece na saudação da aplicação do utente."),
         h("p", { class: "rotulo" }, "Nível de exercício"), nv,
         campo("f-ini", "Início do programa (semana 1)", { type: "date", value: pl.ini }, "As sessões em casa começam na semana 3."),
@@ -868,7 +926,7 @@
         h("div", { class: "tile" }, h("b", null, `${ad.feitas}/${L.SESSOES_CASA}`), h("span", null, "Sessões em casa feitas")),
         h("div", { class: "tile" }, h("b", null, String(ad.caminhadas)), h("span", null, "Caminhadas")),
         h("div", { class: "tile" }, h("b", null, String(u.registos.length)), h("span", null, "Registos recebidos"))),
-      al.length ? h("div", { class: "card vermelho" }, h("h2", { style: "color:#5c130e" }, "Alertas"), h("ul", null, al.map(x => h("li", null, (x.grave ? "⚠️ " : "• ") + x.txt))),
+      al.length ? h("div", { class: "card vermelho" }, h("h2", { style: "color:#5c130e" }, "Alertas"), h("ul", null, al.map(x => h("li", null, (x.grave ? "⚠️ " : "") + x.txt))),
         h("p", { class: "pequeno" }, "Contacte o utente. Regras: Borg > 6 em duas sessões (14 dias), SpO₂ < 88%, ocorrência de alarme, semana sem as sessões previstas.")) : h("div", { class: "card verde" }, h("p", null, "Sem alertas.")),
       prog ? h("div", { class: "card azul" }, h("h3", null, "Progressão"), h("p", null, prog)) : null,
       h("div", { class: "card" }, h("h2", null, "Evolução do Borg"), grafico(u.registos)),
